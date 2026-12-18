@@ -481,7 +481,7 @@ public sealed class Scanner
         long total = 0;
         try
         {
-            var options = new EnumerationOptions
+            var options = new System.IO.EnumerationOptions
             {
                 IgnoreInaccessible = true,
                 RecurseSubdirectories = true,

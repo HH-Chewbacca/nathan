@@ -6,7 +6,7 @@ A health dashboard for a Windows PC. It shows what the machine is doing right no
 
 1. Download `Nathan.exe` from the latest [release](../../releases/latest).
 2. Double-click it and approve the administrator prompt (needed to read drive health, crash logs and security settings).
-3. The dashboard opens in your browser at `http://127.0.0.1:47800/`. Close the black Nathan window to stop it.
+3. Nathan opens in its own window. Close the window to stop it.
 
 Windows SmartScreen will warn the first time because the file is not code-signed. Choose **More info**, then **Run anyway**.
 
@@ -22,7 +22,7 @@ Windows SmartScreen will warn the first time because the file is not code-signed
 
 ## Safety
 
-- The dashboard is served on `127.0.0.1` only, so nothing else on the network can reach it.
+- The window shows a page served from inside the program on `127.0.0.1` only, so nothing else on the network can reach it.
 - Scans are read-only. Nathan has no code that deletes, installs, or changes settings.
 - The only thing it writes is its own list of dismissed problems, in `%LOCALAPPDATA%\Nathan`.
 

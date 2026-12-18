@@ -24,7 +24,7 @@ jobs:
       - name: Smoke test (start it and read every page's data)
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath out\Nathan.exe -ArgumentList '--no-browser' -PassThru
+          $p = Start-Process -FilePath out\Nathan.exe -ArgumentList '--headless' -PassThru
           $base = 'http://127.0.0.1:47800'
           $up = $false
           foreach ($i in 1..30) {
@@ -53,6 +53,20 @@ jobs:
           try { Invoke-WebRequest "$base/api/scan" -Method Post -UseBasicParsing | Out-Null; $code = 200 } catch { $code = [int]$_.Exception.Response.StatusCode }
           if ($code -ne 403) { throw "Unprotected POST returned $code, expected 403" }
           Stop-Process -Id $p.Id -Force
+          Start-Sleep 2
+
+          # Now start it normally and check its own window opens.
+          $log = "$env:LOCALAPPDATA\Nathan\nathan.log"
+          $w = Start-Process -FilePath out\Nathan.exe -PassThru
+          Start-Sleep 25
+          $w.Refresh()
+          Write-Host '--- nathan.log ---'
+          Get-Content $log | Write-Host
+          if ($w.HasExited) { throw 'Nathan closed itself instead of showing its window' }
+          Write-Host "Window title: '$($w.MainWindowTitle)'"
+          if ($w.MainWindowTitle -ne 'Nathan') { throw 'Nathan window not found' }
+          if (-not (Select-String -Path $log -Pattern 'window ready' -Quiet)) { throw 'The window opened but the dashboard did not load in it' }
+          Stop-Process -Id $w.Id -Force
 
       - uses: actions/upload-artifact@v4
         with:
@@ -65,5 +79,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "v0.1.${{ github.run_number }}"
+          $tag = "v0.2.${{ github.run_number }}"
           gh release create $tag out/Nathan.exe --title "Nathan $tag" --notes "Download Nathan.exe below and run it. Built automatically from commit ${{ github.sha }}."

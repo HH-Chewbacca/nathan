@@ -1,30 +1,45 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Nathan">
-  <!-- horns -->
-  <path d="M30 46 C12 44 6 26 12 10 C18 24 26 30 38 32 Z" fill="#f3ead7" stroke="#2a1a10" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M98 46 C116 44 122 26 116 10 C110 24 102 30 90 32 Z" fill="#f3ead7" stroke="#2a1a10" stroke-width="3" stroke-linejoin="round"/>
-  <!-- beard (behind face) -->
-  <path d="M26 62 C22 86 30 104 44 112 L50 124 L57 112 L64 126 L71 112 L78 124 L84 112 C98 104 106 86 102 62 Z" fill="#e8651a" stroke="#2a1a10" stroke-width="3" stroke-linejoin="round"/>
-  <!-- face -->
-  <path d="M34 50 H94 V72 C94 84 82 92 64 92 C46 92 34 84 34 72 Z" fill="#f2c39b" stroke="#2a1a10" stroke-width="3" stroke-linejoin="round"/>
-  <!-- helmet -->
-  <path d="M28 54 C28 28 44 16 64 16 C84 16 100 28 100 54 Z" fill="#8f9bab" stroke="#2a1a10" stroke-width="3" stroke-linejoin="round"/>
-  <rect x="24" y="48" width="80" height="10" rx="3" fill="#c9a23a" stroke="#2a1a10" stroke-width="3"/>
-  <path d="M59 16 H69 V48 H59 Z" fill="#c9a23a" stroke="#2a1a10" stroke-width="3" stroke-linejoin="round"/>
-  <!-- nose guard -->
-  <path d="M58 58 H70 L67 76 H61 Z" fill="#c9a23a" stroke="#2a1a10" stroke-width="3" stroke-linejoin="round"/>
-  <!-- angry brows -->
-  <path d="M36 60 L56 68 L55 73 L36 67 Z" fill="#b8440c" stroke="#2a1a10" stroke-width="2.5" stroke-linejoin="round"/>
-  <path d="M92 60 L72 68 L73 73 L92 67 Z" fill="#b8440c" stroke="#2a1a10" stroke-width="2.5" stroke-linejoin="round"/>
-  <!-- eyes -->
-  <ellipse cx="47" cy="74" rx="5" ry="4" fill="#fff" stroke="#2a1a10" stroke-width="2"/>
-  <ellipse cx="81" cy="74" rx="5" ry="4" fill="#fff" stroke="#2a1a10" stroke-width="2"/>
-  <circle cx="49" cy="74.5" r="2.2" fill="#2a1a10"/>
-  <circle cx="79" cy="74.5" r="2.2" fill="#2a1a10"/>
-  <!-- moustache -->
-  <path d="M64 80 C56 78 44 80 36 92 C48 92 58 90 64 86 C70 90 80 92 92 92 C84 80 72 78 64 80 Z" fill="#f47a2a" stroke="#2a1a10" stroke-width="3" stroke-linejoin="round"/>
-  <!-- gritted teeth -->
-  <path d="M54 93 H74 V100 H54 Z" fill="#fff" stroke="#2a1a10" stroke-width="2.5" stroke-linejoin="round"/>
-  <path d="M59 93 V100 M64 93 V100 M69 93 V100" stroke="#2a1a10" stroke-width="2"/>
-  <!-- beard strands -->
-  <path d="M38 96 C40 102 44 106 48 108 M90 96 C88 102 84 106 80 108 M64 104 V114" fill="none" stroke="#b8440c" stroke-width="2.5" stroke-linecap="round"/>
+  <g stroke="#1d130c" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+    <!-- shoulders and tunic -->
+    <path d="M24 128 C22 104 40 94 70 94 C100 94 118 104 116 128 Z" fill="#2f6b52"/>
+    <!-- fur collar -->
+    <path d="M30 104 L36 97 L41 104 L47 96 L52 103 L58 95 L88 95 L92 103 L97 96 L102 104 L107 97 L112 104 L108 112 L100 108 L94 113 L88 107 L52 107 L46 113 L40 108 L33 112 Z" fill="#efe6cf"/>
+    <!-- horns -->
+    <path d="M44 44 C24 44 18 26 26 8 C30 24 38 30 50 32 Z" fill="#f6efdc"/>
+    <path d="M96 44 C116 44 122 26 114 8 C110 24 102 30 90 32 Z" fill="#f6efdc"/>
+    <!-- beard -->
+    <path d="M38 64 C32 88 38 104 48 110 L52 122 L60 112 L70 126 L80 112 L88 122 L92 110 C102 104 108 88 102 64 Z" fill="#e2601a"/>
+    <path d="M52 96 L58 108 L64 98 L70 112 L76 98 L82 108 L88 96 C80 104 60 104 52 96 Z" fill="#b3430f" stroke="none"/>
+    <!-- face -->
+    <path d="M44 50 H96 V70 C96 80 84 86 70 86 C56 86 44 80 44 70 Z" fill="#f0c097"/>
+    <!-- helmet -->
+    <path d="M40 54 C40 30 54 18 70 18 C86 18 100 30 100 54 Z" fill="#6f8296"/>
+    <path d="M36 48 H104 V58 H36 Z" fill="#f2b23e"/>
+    <path d="M65 18 H75 V48 H65 Z" fill="#f2b23e"/>
+    <path d="M64 58 H76 L73 74 H67 Z" fill="#f2b23e"/>
+    <g fill="#1d130c" stroke="none">
+      <circle cx="44" cy="53" r="1.8"/><circle cx="56" cy="53" r="1.8"/><circle cx="84" cy="53" r="1.8"/><circle cx="96" cy="53" r="1.8"/>
+      <circle cx="70" cy="26" r="1.8"/><circle cx="70" cy="38" r="1.8"/>
+    </g>
+    <!-- eyes -->
+    <ellipse cx="55" cy="70" rx="5.5" ry="5" fill="#fff" stroke-width="2.2"/>
+    <ellipse cx="85" cy="70" rx="5.5" ry="5" fill="#fff" stroke-width="2.2"/>
+    <circle cx="57" cy="71" r="2.6" fill="#1d130c" stroke="none"/>
+    <circle cx="83" cy="71" r="2.6" fill="#1d130c" stroke="none"/>
+    <!-- furious brows -->
+    <path d="M44 59 L64 67 L63 72 L44 66 Z" fill="#b3430f" stroke-width="2.6"/>
+    <path d="M96 59 L76 67 L77 72 L96 66 Z" fill="#b3430f" stroke-width="2.6"/>
+    <!-- moustache -->
+    <path d="M70 78 C62 74 48 78 42 92 C54 92 64 88 70 84 C76 88 86 92 98 92 C92 78 78 74 70 78 Z" fill="#f47a2a"/>
+    <!-- shouting mouth -->
+    <path d="M62 90 H78 C78 98 74 101 70 101 C66 101 62 98 62 90 Z" fill="#5a1410" stroke-width="2.6"/>
+    <path d="M64 91 H76 V94 H64 Z" fill="#fff" stroke="none"/>
+    <!-- axe -->
+    <rect x="13" y="22" width="7" height="104" rx="2" fill="#7a4a26"/>
+    <path d="M20 24 C32 18 40 30 37 50 C32 44 27 42 20 44 Z" fill="#aab6c6"/>
+    <path d="M13 28 L5 33 L13 42 Z" fill="#aab6c6"/>
+    <!-- fist on the axe -->
+    <path d="M8 92 h18 a5 5 0 0 1 5 5 v10 a5 5 0 0 1 -5 5 h-18 a5 5 0 0 1 -5 -5 v-10 a5 5 0 0 1 5 -5 Z" fill="#f0c097"/>
+    <path d="M4 99 H30 M4 105 H30" fill="none" stroke-width="2"/>
+  </g>
 </svg>

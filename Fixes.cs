@@ -217,6 +217,8 @@ public sealed class Fixes
             {
                 var code = Exec(job, Path.Combine(sys, @"WindowsPowerShell\v1.0\powershell.exe"),
                     new[] { "-NoProfile", "-NonInteractive", "-Command", "Checkpoint-Computer -Description 'Created by Nathan' -RestorePointType MODIFY_SETTINGS; if ($?) { 'Restore point requested.' }" }, 10);
+                if (job.Output.Contains("not supported", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("This edition of Windows does not have System Restore.");
                 if (code != 0 || job.Output.Contains("disabled", StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("Windows did not create a restore point. System Protection is probably switched off for drive C:.");
                 return job.Output.Contains("WARNING", StringComparison.OrdinalIgnoreCase)

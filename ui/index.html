@@ -348,7 +348,7 @@ function needScan() { return `<div class="panel">Still taking the first look. Th
 function pageProblems() {
   if (!scan?.result) return needScan();
   const { active, dismissed } = problems();
-  return `<div class="panel"><div class="sub">Most important first. Click a title to see the evidence and the fix. Nathan never changes anything on the PC; the fixes are for you to do.</div>${problemRows(active, false)}</div>
+  return `<div class="panel"><div class="sub">Most important first. Click a title to see the evidence and the fix. Where Nathan can safely fix something itself there is a button, and it always asks first.</div>${problemRows(active, false)}</div>
     ${dismissed.length ? `<div class="panel"><div class="row"><h2>Dismissed (${dismissed.length})</h2><a data-toggle-dismissed>${showDismissed ? "Hide" : "Show"}</a></div>${showDismissed ? problemRows(dismissed, true) : ""}</div>` : ""}`;
 }
 function pageCrashes() {

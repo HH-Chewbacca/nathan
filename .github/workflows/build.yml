@@ -1,0 +1,69 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build Nathan.exe
+        run: dotnet publish Nathan.csproj -c Release -o out
+
+      - name: Smoke test (start it and read every page's data)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath out\Nathan.exe -ArgumentList '--no-browser' -PassThru
+          $base = 'http://127.0.0.1:47800'
+          $up = $false
+          foreach ($i in 1..30) {
+            try { Invoke-WebRequest "$base/" -UseBasicParsing | Out-Null; $up = $true; break } catch { Start-Sleep 1 }
+          }
+          if (-not $up) { throw 'Nathan did not start' }
+          Start-Sleep 8
+          $live = Invoke-RestMethod "$base/api/live"
+          Write-Host '--- live ---'
+          $live | ConvertTo-Json -Depth 6 -Compress | Write-Host
+          if (-not $live.ready) { throw 'Live readings never became ready' }
+          $scan = $null
+          foreach ($i in 1..90) {
+            $scan = Invoke-RestMethod "$base/api/scan"
+            if ($scan.result) { break }
+            Start-Sleep 2
+          }
+          if (-not $scan.result) { throw 'Scan did not finish' }
+          Write-Host '--- scan ---'
+          $r = $scan.result
+          $r.stability.events = @($r.stability.events | Select-Object -First 5)
+          $r.startup = @($r.startup | Select-Object -First 5)
+          $r | ConvertTo-Json -Depth 6 | Write-Host
+          # A request pretending to come from another site must be refused.
+          $code = 0
+          try { Invoke-WebRequest "$base/api/scan" -Method Post -UseBasicParsing | Out-Null; $code = 200 } catch { $code = [int]$_.Exception.Response.StatusCode }
+          if ($code -ne 403) { throw "Unprotected POST returned $code, expected 403" }
+          Stop-Process -Id $p.Id -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nathan
+          path: out/Nathan.exe
+
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v0.1.${{ github.run_number }}"
+          gh release create $tag out/Nathan.exe --title "Nathan $tag" --notes "Download Nathan.exe below and run it. Built automatically from commit ${{ github.sha }}."

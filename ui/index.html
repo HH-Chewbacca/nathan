@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nathan</title>
+<style>
+  :root {
+    --bg: #14161a; --side: #101216; --panel: #1c1f25; --panel2: #23272f; --line: #2e333d;
+    --text: #e8eaee; --muted: #9299a6; --brand: #f2b23e;
+    --good: #5ccf8a; --warn: #f2b23e; --bad: #f2706b; --info: #6cb4f5;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; display: flex; }
+  a { color: var(--info); text-decoration: none; cursor: pointer; }
+  a:hover { text-decoration: underline; }
+  nav { width: 208px; flex: none; background: var(--side); border-right: 1px solid var(--line); padding: 16px 10px; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
+  .logo { font-size: 18px; font-weight: 700; padding: 2px 10px 16px; display: flex; align-items: center; gap: 9px; }
+  .logo i { width: 12px; height: 12px; border-radius: 50%; background: var(--brand); display: inline-block; box-shadow: 0 0 0 4px rgba(242,178,62,.18); }
+  nav button { all: unset; display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 7px; color: var(--muted); cursor: pointer; margin-bottom: 2px; }
+  nav button:hover { background: var(--panel); color: var(--text); }
+  nav button.on { background: var(--panel2); color: var(--brand); font-weight: 600; }
+  nav button:focus-visible, .btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+  .count { background: var(--panel2); color: var(--text); border-radius: 10px; font-size: 11px; padding: 1px 7px; font-weight: 600; }
+  nav .foot { margin-top: auto; padding: 10px 12px; font-size: 12px; color: var(--muted); }
+  main { flex: 1; padding: 22px 28px 60px; min-width: 0; max-width: 1500px; }
+  .head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 15px; margin: 0 0 2px; }
+  .sub { color: var(--muted); font-size: 12.5px; }
+  .btn { all: unset; background: var(--brand); color: #1b1404; font-weight: 600; padding: 7px 14px; border-radius: 7px; cursor: pointer; font-size: 13px; }
+  .btn.ghost { background: var(--panel2); color: var(--text); font-weight: 500; padding: 4px 10px; font-size: 12px; border: 1px solid var(--line); }
+  .btn[disabled] { opacity: .5; cursor: default; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 14px; }
+  .banner { border-radius: 10px; padding: 12px 18px; margin-bottom: 14px; border: 1px solid; }
+  .banner b { display: block; font-size: 15px; }
+  .banner.good { background: rgba(92,207,138,.1); border-color: rgba(92,207,138,.4); }
+  .banner.warn { background: rgba(242,178,62,.1); border-color: rgba(242,178,62,.4); }
+  .banner.bad { background: rgba(242,112,107,.12); border-color: rgba(242,112,107,.5); }
+  .banner.info { background: var(--panel); border-color: var(--line); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .tile { padding: 2px 18px; border-left: 1px solid var(--line); }
+  .tile:first-child { border-left: 0; padding-left: 0; }
+  .label { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .big { font-size: 24px; font-weight: 700; margin: 2px 0; }
+  .live { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .live .panel { margin: 0; padding: 12px 14px 8px; }
+  .live .big { display: flex; align-items: center; gap: 10px; }
+  .pill { font-size: 11px; font-weight: 600; border-radius: 10px; padding: 2px 9px; }
+  .pill.good { background: rgba(92,207,138,.16); color: var(--good); }
+  .pill.warn { background: rgba(242,178,62,.18); color: var(--warn); }
+  .pill.bad { background: rgba(242,112,107,.18); color: var(--bad); }
+  .pill.muted { background: var(--panel2); color: var(--muted); }
+  svg.spark { width: 100%; height: 38px; display: block; margin-top: 6px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; }
+  @media (max-width: 1000px) { .cols { grid-template-columns: 1fr; } nav { width: 64px; } nav button span.t, .logo span, nav .foot { display: none; } }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; padding: 8px 8px 6px 0; }
+  td { padding: 8px 8px 8px 0; border-top: 1px solid var(--line); vertical-align: top; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .kv { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; border-top: 1px solid var(--line); }
+  .kv:first-of-type { border-top: 0; }
+  .kv span:last-child { font-weight: 600; text-align: right; }
+  .on-good { color: var(--good); } .on-bad { color: var(--bad); } .on-warn { color: var(--warn); }
+  .prob { display: grid; grid-template-columns: 104px 1fr auto; gap: 12px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); }
+  .prob .t { font-weight: 600; cursor: pointer; }
+  .prob .more { display: none; margin-top: 6px; color: var(--muted); font-size: 13px; }
+  .prob.open .more { display: block; }
+  .prob .more p { margin: 0 0 6px; }
+  .prob .more b { color: var(--text); }
+  .bar { height: 7px; border-radius: 4px; background: var(--panel2); overflow: hidden; margin: 4px 0 10px; }
+  .bar i { display: block; height: 100%; border-radius: 4px; }
+  .row { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+  .muted { color: var(--muted); }
+  .empty { color: var(--muted); padding: 14px 0; }
+  .mono { font-family: Consolas, monospace; font-size: 12px; color: var(--muted); word-break: break-all; }
+</style>
+</head>
+<body>
+<nav>
+  <div class="logo"><i></i><span>Nathan</span></div>
+  <div id="nav"></div>
+  <div class="foot" id="foot"></div>
+</nav>
+<main id="main"><div class="panel">Starting…</div></main>
+
+<script>
+"use strict";
+const PAGES = [
+  ["dashboard", "Dashboard"], ["problems", "Problems"], ["crashes", "Crashes"], ["drives", "Drive health"],
+  ["security", "Security"], ["startup", "Startup"], ["updates", "Updates"], ["mypc", "My PC"],
+];
+let live = null, scan = null, page = "dashboard", openProblems = new Set(), showDismissed = false;
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const $ = id => document.getElementById(id);
+
+function bytes(b, digits = 1) {
+  if (b == null) return "–";
+  const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0; b = Number(b);
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return (i < 2 ? Math.round(b) : b.toFixed(digits)) + " " + u[i];
+}
+function ago(iso) {
+  if (!iso) return "never";
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 90) return "just now";
+  if (s < 5400) return Math.round(s / 60) + " min ago";
+  if (s < 129600) return Math.round(s / 3600) + " h ago";
+  return Math.round(s / 86400) + " days ago";
+}
+function when(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + " " + d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+function uptime(sec) {
+  const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
+  return d ? `${d} days ${h} h` : h ? `${h} h ${m} min` : `${m} min`;
+}
+function spark(values, color, max) {
+  if (!values || values.length < 2) return `<svg class="spark"></svg>`;
+  const top = max ?? Math.max(1, ...values) * 1.15, n = 60, w = 300, h = 38;
+  const pts = values.map((v, i) => [(n - values.length + i) / (n - 1) * w, h - 2 - Math.min(1, v / top) * (h - 6)]);
+  const line = pts.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
+    <polygon points="${pts[0][0].toFixed(1)},${h} ${line} ${w},${h}" fill="${color}" opacity=".16"/>
+    <polyline points="${line}" fill="none" stroke="${color}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function level(pct, warnAt = 70, badAt = 90) {
+  return pct >= badAt ? ["bad", "Very busy"] : pct >= warnAt ? ["warn", "Busy"] : pct >= 25 ? ["good", "Room to spare"] : ["good", "Quiet"];
+}
+const SEV = { important: ["bad", "Important"], worth: ["warn", "Worth fixing"], minor: ["muted", "Minor"] };
+
+function problems() {
+  const r = scan?.result; if (!r) return { active: [], dismissed: [] };
+  const d = new Set(scan.dismissed || []);
+  return { active: r.problems.filter(p => !d.has(p.id)), dismissed: r.problems.filter(p => d.has(p.id)) };
+}
+
+// ---------- pieces ----------
+function problemRows(list, dismissed) {
+  if (!list.length) return `<div class="empty">Nothing here.</div>`;
+  return list.map(p => `
+    <div class="prob ${openProblems.has(p.id) ? "open" : ""}">
+      <span><span class="pill ${SEV[p.severity][0]}">${SEV[p.severity][1]}</span></span>
+      <div>
+        <div class="t" data-open="${esc(p.id)}">${esc(p.title)}</div>
+        <div class="sub">${esc(p.area)}</div>
+        <div class="more"><p><b>What we saw:</b> ${esc(p.evidence)}</p><p><b>What to do:</b> ${esc(p.fix)}</p>
+          ${p.page !== page && p.page !== "dashboard" ? `<a data-go="${esc(p.page)}">Open ${esc(p.area)} →</a>` : ""}</div>
+      </div>
+      <button class="btn ghost" data-dismiss="${esc(p.id)}" data-restore="${dismissed ? 1 : 0}">${dismissed ? "Restore" : "Dismiss"}</button>
+    </div>`).join("");
+}
+function volumeBars(vols) {
+  if (!vols.length) return `<div class="empty">No drives found.</div>`;
+  return vols.map(v => {
+    const used = v.totalBytes ? (1 - v.freeBytes / v.totalBytes) * 100 : 0;
+    const c = used > 95 ? "var(--bad)" : used > 90 ? "var(--warn)" : "var(--info)";
+    return `<div class="row"><span><b>${esc(v.letter)}</b> ${esc(v.label)}</span><span class="muted">${bytes(v.freeBytes)} free of ${bytes(v.totalBytes)}</span></div>
+      <div class="bar"><i style="width:${used.toFixed(1)}%;background:${c}"></i></div>`;
+  }).join("");
+}
+const onoff = (v, good = "On", bad = "Off") => v == null ? `<span class="muted">Unknown</span>` : v ? `<span class="on-good">${good}</span>` : `<span class="on-bad">${bad}</span>`;
+function securityRows(s) {
+  const fwAll = s.firewall.length ? s.firewall.every(f => f.enabled) : null;
+  return `
+    <div class="kv"><span>Real-time protection${s.antivirus ? ` <span class="muted">· ${esc(s.antivirus)}</span>` : ""}</span>${onoff(s.realTime)}</div>
+    <div class="kv"><span>Firewall</span>${onoff(fwAll, "On", "Off for some networks")}</div>
+    <div class="kv"><span>Secure Boot</span>${onoff(s.secureBoot)}</div>
+    <div class="kv"><span>User Account Control</span>${onoff(s.uac)}</div>
+    <div class="kv"><span>Virus definitions</span><span>${s.definitionAgeDays == null ? "Unknown" : s.definitionAgeDays + " days old"}</span></div>
+    <div class="kv"><span>Last virus scan</span><span>${s.quickScanAgeDays == null && s.fullScanAgeDays == null ? "Unknown" : Math.min(s.quickScanAgeDays ?? 9999, s.fullScanAgeDays ?? 9999) + " days ago"}</span></div>
+    <div class="kv"><span>Restart needed for updates</span><span class="${s.restartPending ? "on-warn" : ""}">${s.restartPending ? "Yes" : "No"}</span></div>`;
+}
+
+// ---------- pages ----------
+function liveTiles() {
+  if (!live?.ready) return `<div class="panel">Measuring…</div>`;
+  const c = live.cpu, m = live.memory, g = live.gpu, d = live.disk, n = live.network;
+  const [cl, ct] = level(c.percent), [ml, mt] = level(m.percent, 80, 92), [dl, dt] = level(d.percent, 70, 95);
+  const gp = g.percent ?? 0, [gl, gt] = level(gp);
+  const net = n.downBytesPerSec + n.upBytesPerSec;
+  return `<div class="live">
+    <div class="panel"><div class="label">Processor</div><div class="big">${c.percent.toFixed(0)}% <span class="pill ${cl}">${ct}</span></div>
+      <div class="sub">${c.busiestCore != null ? "busiest core " + c.busiestCore + "%" : esc(c.name)}</div>${spark(c.history, "var(--info)", 100)}</div>
+    <div class="panel"><div class="label">Memory</div><div class="big">${m.percent.toFixed(0)}% <span class="pill ${ml}">${mt}</span></div>
+      <div class="sub">${bytes(m.usedBytes)} of ${bytes(m.totalBytes)}</div>${spark(m.history, "var(--good)", 100)}</div>
+    <div class="panel"><div class="label">Graphics card</div><div class="big">${g.percent == null ? "–" : gp + "%"} ${g.percent == null ? "" : `<span class="pill ${gl}">${gt}</span>`}</div>
+      <div class="sub">${g.usedBytes != null ? bytes(g.usedBytes) + (g.totalBytes ? " of " + bytes(g.totalBytes) : "") : esc(g.name || "No reading")}${g.tempC != null ? " · " + g.tempC + " °C" : ""}</div>${spark(g.history, "#b99cf5", 100)}</div>
+    <div class="panel"><div class="label">Disk</div><div class="big">${d.percent.toFixed(0)}% <span class="pill ${dl}">${dt}</span></div>
+      <div class="sub">read ${bytes(d.readBytesPerSec)}/s · write ${bytes(d.writeBytesPerSec)}/s</div>${spark(d.history, "var(--warn)", 100)}</div>
+    <div class="panel"><div class="label">Network</div><div class="big">${bytes(net)}/s</div>
+      <div class="sub">down ${bytes(n.downBytesPerSec)}/s · up ${bytes(n.upBytesPerSec)}/s</div>${spark(n.history, "#57d3c4")}</div>
+  </div>`;
+}
+function programsTable(limit) {
+  const list = (live?.programs || []).slice(0, limit);
+  if (!list.length) return `<div class="empty">Measuring…</div>`;
+  return `<table><tr><th>Program</th><th class="n">Processor</th><th class="n">Memory</th></tr>${list.map(p => `
+    <tr><td><b>${esc(p.title)}</b><div class="sub">${esc(p.kind)} · ${p.processes} process${p.processes == 1 ? "" : "es"}${p.title.toLowerCase() != p.name.toLowerCase() ? " · " + esc(p.name) : ""}</div></td>
+    <td class="n">${p.cpuPercent.toFixed(1)}%</td><td class="n">${bytes(p.memoryBytes)}</td></tr>`).join("")}</table>`;
+}
+function vitals() {
+  if (!live?.ready) return "";
+  const c = live.cpu, m = live.memory, g = live.gpu;
+  const rows = [
+    ["Processor speed", c.mhz != null ? `${c.mhz.toLocaleString()} MHz${c.baseMhz ? ` (${Math.round(c.mhz / c.baseMhz * 100)}% of base)` : ""}` : "–"],
+    ["Memory promised to programs", `${bytes(m.commitUsedBytes)} of ${bytes(m.commitLimitBytes)}`],
+    ["Read back from the page file", m.pageReadsPerSec != null ? m.pageReadsPerSec.toLocaleString() + " times a second" : "–"],
+    ["Graphics card temperature", g.tempC != null ? g.tempC + " °C" : "No reading"],
+    ["Power", live.power + (live.batteryPercent != null ? ` · battery ${live.batteryPercent}%` : "")],
+    ["Awake for", uptime(live.uptimeSeconds)],
+  ];
+  return rows.map(r => `<div class="kv"><span>${r[0]}</span><span>${esc(r[1])}</span></div>`).join("");
+}
+
+function dashboard() {
+  const r = scan?.result, { active } = problems();
+  const imp = active.filter(p => p.severity == "important").length, worth = active.filter(p => p.severity == "worth").length;
+  let banner;
+  if (!r) banner = `<div class="banner info"><b>First look in progress…</b>Checking drives, security, crash history, startup programs and updates. This takes up to a minute or two.</div>`;
+  else if (imp) banner = `<div class="banner bad"><b>${imp} important ${imp == 1 ? "thing needs" : "things need"} attention.</b>Start with the Problems list below.</div>`;
+  else if (active.length) banner = `<div class="banner good"><b>Nothing urgent.</b>${active.length} smaller ${active.length == 1 ? "thing is" : "things are"} worth a look when you have time.</div>`;
+  else banner = `<div class="banner good"><b>All clear.</b>Nothing needs attention.</div>`;
+
+  let body = banner;
+  if (r) {
+    const junk = r.cleanup.reduce((a, c) => a + c.bytes, 0), st = r.stability;
+    body += `<div class="panel tiles">
+      <div class="tile"><div class="label">Problems to look at</div><div class="big">${active.length}</div><a data-go="problems">View →</a></div>
+      <div class="tile"><div class="label">Space to clean</div><div class="big">${bytes(junk)}</div><span class="sub">temporary files</span></div>
+      <div class="tile"><div class="label">Apps installed</div><div class="big">${r.appsInstalled}</div><span class="sub">&nbsp;</span></div>
+      <div class="tile"><div class="label">Start with Windows</div><div class="big">${r.startup.filter(s => s.enabled).length}</div><a data-go="startup">View →</a></div>
+      <div class="tile"><div class="label">Updates</div><div class="big">${r.updates.checked ? r.updates.items.length : "–"}</div><a data-go="updates">View →</a></div>
+    </div>`;
+  }
+  body += `<div class="head" style="margin:18px 0 8px"><h2>Live performance</h2><span class="sub">updated every second</span></div><div id="live">${liveTiles()}</div>
+    <div class="cols">
+      <div class="panel"><h2>Using the most right now</h2><div class="sub">Programs grouped together. The one at the top is using the most.</div><div id="programs">${programsTable(6)}</div></div>
+      <div class="panel"><h2>Vital signs</h2><div class="sub">Signs that something is slowing the PC down</div><div id="vitals" style="margin-top:6px">${vitals()}</div></div>
+    </div>`;
+  if (r) {
+    const st = r.stability;
+    body += `<div class="cols">
+      <div class="panel"><div class="row"><h2>Problems</h2><a data-go="problems">View all</a></div>
+        <div class="sub">Most important first. Click one to see the evidence and the fix.</div>
+        <div class="big">${imp} important <span class="sub" style="font-weight:400">· ${worth} worth fixing · ${active.length - imp - worth} minor</span></div>
+        ${problemRows(active.slice(0, 6), false)}</div>
+      <div>
+        <div class="panel"><h2>Security</h2><div class="sub">Antivirus, firewall and Windows settings</div><div style="margin-top:6px">${securityRows(r.security)}</div><a data-go="security">All security checks →</a></div>
+        <div class="panel"><h2>Stability, last 30 days</h2>
+          <div class="big ${st.blueScreens ? "on-bad" : "on-good"}">${st.blueScreens} blue screen${st.blueScreens == 1 ? "" : "s"}</div>
+          <div class="sub">${st.unexpectedRestarts} unexpected restarts · ${st.programCrashes} program crashes · ${st.freezes} freezes · ${st.graphicsResets} graphics driver resets</div>
+          <a data-go="crashes">See them →</a></div>
+      </div>
+    </div>
+    <div class="panel"><h2>Drives</h2><div class="sub" style="margin-bottom:10px">Free space on each drive</div>${volumeBars(r.volumes)}</div>`;
+  }
+  return body;
+}
+
+function needScan() { return `<div class="panel">Still taking the first look. This page fills in when the scan finishes.</div>`; }
+
+function pageProblems() {
+  if (!scan?.result) return needScan();
+  const { active, dismissed } = problems();
+  return `<div class="panel"><div class="sub">Most important first. Click a title to see the evidence and the fix. Nathan never changes anything on the PC; the fixes are for you to do.</div>${problemRows(active, false)}</div>
+    ${dismissed.length ? `<div class="panel"><div class="row"><h2>Dismissed (${dismissed.length})</h2><a data-toggle-dismissed>${showDismissed ? "Hide" : "Show"}</a></div>${showDismissed ? problemRows(dismissed, true) : ""}</div>` : ""}`;
+}
+function pageCrashes() {
+  const st = scan?.result?.stability; if (!st) return needScan();
+  return `<div class="panel tiles">
+      <div class="tile"><div class="label">Blue screens</div><div class="big ${st.blueScreens ? "on-bad" : ""}">${st.blueScreens}</div></div>
+      <div class="tile"><div class="label">Unexpected restarts</div><div class="big">${st.unexpectedRestarts}</div></div>
+      <div class="tile"><div class="label">Program crashes</div><div class="big">${st.programCrashes}</div></div>
+      <div class="tile"><div class="label">Freezes</div><div class="big">${st.freezes}</div></div>
+      <div class="tile"><div class="label">Graphics resets</div><div class="big">${st.graphicsResets}</div></div></div>
+    <div class="panel"><h2>What happened, last 30 days</h2><div class="sub">Newest first, read from the Windows event log.</div>
+    ${st.events.length ? `<table><tr><th>When</th><th>Type</th><th>What</th><th>Detail</th></tr>${st.events.map(e => `
+      <tr><td style="white-space:nowrap">${when(e.time)}</td><td>${esc(e.kind)}</td><td><b>${esc(e.what)}</b></td><td class="muted">${esc(e.detail)}</td></tr>`).join("")}</table>` : `<div class="empty">No crashes, freezes or blue screens recorded.</div>`}</div>`;
+}
+function pageDrives() {
+  const r = scan?.result; if (!r) return needScan();
+  const hc = h => h == "Healthy" ? "on-good" : h == "Unknown" ? "muted" : "on-bad";
+  return `<div class="panel"><h2>Physical drives</h2><div class="sub">What each drive reports about its own condition.</div>
+    ${r.disks.length ? `<table><tr><th>Drive</th><th>Type</th><th class="n">Size</th><th>Health</th><th class="n">Temperature</th><th class="n">Wear</th><th class="n">Powered on</th><th class="n">Read errors</th></tr>${r.disks.map(d => `
+      <tr><td><b>${esc(d.name)}</b></td><td>${esc(d.type)}</td><td class="n">${bytes(d.sizeBytes)}</td><td class="${hc(d.health)}">${esc(d.health)}</td>
+      <td class="n">${d.tempC != null ? d.tempC + " °C" : "–"}</td><td class="n">${d.wearPercent != null ? d.wearPercent + "%" : "–"}</td>
+      <td class="n">${d.powerOnHours != null ? Math.round(d.powerOnHours / 24).toLocaleString() + " days" : "–"}</td><td class="n">${d.readErrors ?? "–"}</td></tr>`).join("")}</table>` : `<div class="empty">Windows did not report any physical drives.</div>`}</div>
+    <div class="panel"><h2>Free space</h2><div style="margin-top:10px">${volumeBars(r.volumes)}</div></div>
+    <div class="panel"><h2>Space that could be cleared</h2><div class="sub">Sizes only. Clear these through Settings &gt; System &gt; Storage.</div>
+      <table>${r.cleanup.map(c => `<tr><td><b>${esc(c.name)}</b><div class="mono">${esc(c.path)}</div></td><td class="n">${bytes(c.bytes)}</td></tr>`).join("")}</table></div>`;
+}
+function pageSecurity() {
+  const s = scan?.result?.security; if (!s) return needScan();
+  return `<div class="panel">${securityRows(s)}</div>
+    <div class="panel"><h2>Firewall by network type</h2>${s.firewall.length ? s.firewall.map(f => `<div class="kv"><span>${esc(f.name)}</span>${onoff(f.enabled)}</div>`).join("") : `<div class="empty">No reading.</div>`}</div>
+    <div class="panel"><h2>Related problems</h2>${problemRows(problems().active.filter(p => p.page == "security"), false)}</div>`;
+}
+function pageStartup() {
+  const list = scan?.result?.startup; if (!list) return needScan();
+  return `<div class="panel"><div class="sub">${list.filter(s => s.enabled).length} switched on, ${list.filter(s => !s.enabled).length} switched off. Change these in Task Manager &gt; Startup apps.</div>
+    <table><tr><th>Program</th><th>Starts for</th><th>State</th></tr>${list.map(s => `
+      <tr><td><b>${esc(s.name)}</b><div class="mono">${esc(s.command)}</div></td><td>${esc(s.source)}</td><td>${s.enabled ? `<span class="on-good">On</span>` : `<span class="muted">Off</span>`}</td></tr>`).join("")}</table></div>`;
+}
+function pageUpdates() {
+  const u = scan?.result?.updates; if (!u) return needScan();
+  if (!u.checked) return `<div class="panel">${esc(u.note || "Could not check for updates.")}</div>`;
+  return `<div class="panel"><div class="sub">Apps with a newer version according to winget. To install them all, open a terminal and run <span class="mono">winget upgrade --all</span>.</div>
+    ${u.items.length ? `<table><tr><th>App</th><th>Installed</th><th>Available</th></tr>${u.items.map(i => `
+      <tr><td><b>${esc(i.name)}</b><div class="mono">${esc(i.id)}</div></td><td>${esc(i.current)}</td><td class="on-good">${esc(i.available)}</td></tr>`).join("")}</table>` : `<div class="empty">Everything winget knows about is up to date.</div>`}</div>`;
+}
+function pageMyPc() {
+  const p = scan?.result?.pc; if (!p) return needScan();
+  const d = iso => iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "Unknown";
+  const rows = [["Name", p.name], ["Make and model", (p.maker + " " + p.model).trim()], ["Windows", `${p.windows} (${p.windowsVersion})`], ["Windows installed", d(p.windowsInstalled)],
+    ["Processor", `${p.processor} · ${p.cores} threads`], ["Memory", bytes(p.memoryBytes)], ["Graphics", p.graphics], ["Motherboard", p.board], ["BIOS", `${p.biosVersion} · ${d(p.biosDate)}`]];
+  const errs = [...(scan.result.errors || []), ...(live?.errors || [])];
+  return `<div class="panel">${rows.map(r => `<div class="kv"><span>${r[0]}</span><span>${esc(r[1])}</span></div>`).join("")}</div>
+    <div class="panel"><h2>Every program, by use</h2><div id="programs">${programsTable(15)}</div></div>
+    ${errs.length ? `<div class="panel"><h2>Readings Nathan could not take</h2><div class="sub">These are gaps in the report, not faults with the PC.</div>${errs.map(e => `<div class="mono" style="margin-top:6px">${esc(e)}</div>`).join("")}</div>` : ""}`;
+}
+const RENDER = { dashboard, problems: pageProblems, crashes: pageCrashes, drives: pageDrives, security: pageSecurity, startup: pageStartup, updates: pageUpdates, mypc: pageMyPc };
+
+// ---------- drawing ----------
+function drawNav() {
+  const { active } = problems(), r = scan?.result;
+  const counts = { problems: active.length, crashes: r ? r.stability.blueScreens + r.stability.programCrashes + r.stability.freezes : 0,
+    updates: r?.updates.checked ? r.updates.items.length : 0 };
+  $("nav").innerHTML = PAGES.map(([id, name]) => `<button data-go="${id}" class="${id == page ? "on" : ""}"><span class="t">${name}</span>${counts[id] ? `<span class="count">${counts[id]}</span>` : ""}</button>`).join("");
+  $("foot").textContent = scan?.scanning ? "Scanning…" : r ? "Last scan " + ago(r.time) : "";
+}
+function draw() {
+  const title = PAGES.find(p => p[0] == page)[1], r = scan?.result;
+  $("main").innerHTML = `<div class="head"><h1>${title}</h1><span class="sub">${scan?.scanning ? "Scanning…" : r ? "Last scan " + ago(r.time) : ""}</span>
+    <span style="flex:1"></span><button class="btn" id="scanBtn" ${scan?.scanning ? "disabled" : ""}>${scan?.scanning ? "Scanning…" : "Scan now"}</button></div>${RENDER[page]()}`;
+  drawNav();
+}
+function drawLive() {
+  if ($("live")) $("live").innerHTML = liveTiles();
+  if ($("vitals")) $("vitals").innerHTML = vitals();
+  if ($("programs")) $("programs").innerHTML = programsTable(page == "mypc" ? 15 : 6);
+}
+function go(p) { if (RENDER[p]) { page = p; location.hash = p; draw(); window.scrollTo(0, 0); } }
+
+document.addEventListener("click", async e => {
+  const t = e.target.closest("[data-go],[data-open],[data-dismiss],[data-toggle-dismissed],#scanBtn"); if (!t) return;
+  if (t.id == "scanBtn") { await post("/api/scan", {}); await pollScan(); }
+  else if (t.dataset.go) go(t.dataset.go);
+  else if (t.dataset.open) { const id = t.dataset.open; openProblems.has(id) ? openProblems.delete(id) : openProblems.add(id); draw(); }
+  else if (t.dataset.dismiss) { await post("/api/dismiss", { id: t.dataset.dismiss, restore: t.dataset.restore == "1" }); await pollScan(); }
+  else if ("toggleDismissed" in t.dataset) { showDismissed = !showDismissed; draw(); }
+});
+const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "X-Nathan": "1" }, body: JSON.stringify(body) });
+
+let lastScanKey = "";
+async function pollScan() {
+  try {
+    scan = await (await fetch("/api/scan")).json();
+    const key = JSON.stringify([scan.scanning, scan.result?.time, scan.dismissed]);
+    if (key != lastScanKey) { lastScanKey = key; draw(); } else drawNav();
+  } catch { $("foot").textContent = "Nathan has stopped. Start it again."; }
+}
+async function pollLive() {
+  try { live = await (await fetch("/api/live")).json(); drawLive(); } catch { }
+}
+if (RENDER[location.hash.slice(1)]) page = location.hash.slice(1);
+window.addEventListener("hashchange", () => { const p = location.hash.slice(1); if (RENDER[p] && p != page) go(p); });
+draw(); pollScan(); pollLive();
+setInterval(pollLive, 1000);
+setInterval(pollScan, 4000);
+</script>
+</body>
+</html>

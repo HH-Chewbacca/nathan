@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Nathan">
+  <!-- horns -->
+  <path d="M30 46 C12 44 6 26 12 10 C18 24 26 30 38 32 Z" fill="#f3ead7" stroke="#2a1a10" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M98 46 C116 44 122 26 116 10 C110 24 102 30 90 32 Z" fill="#f3ead7" stroke="#2a1a10" stroke-width="3" stroke-linejoin="round"/>
+  <!-- beard (behind face) -->
+  <path d="M26 62 C22 86 30 104 44 112 L50 124 L57 112 L64 126 L71 112 L78 124 L84 112 C98 104 106 86 102 62 Z" fill="#e8651a" stroke="#2a1a10" stroke-width="3" stroke-linejoin="round"/>
+  <!-- face -->
+  <path d="M34 50 H94 V72 C94 84 82 92 64 92 C46 92 34 84 34 72 Z" fill="#f2c39b" stroke="#2a1a10" stroke-width="3" stroke-linejoin="round"/>
+  <!-- helmet -->
+  <path d="M28 54 C28 28 44 16 64 16 C84 16 100 28 100 54 Z" fill="#8f9bab" stroke="#2a1a10" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="24" y="48" width="80" height="10" rx="3" fill="#c9a23a" stroke="#2a1a10" stroke-width="3"/>
+  <path d="M59 16 H69 V48 H59 Z" fill="#c9a23a" stroke="#2a1a10" stroke-width="3" stroke-linejoin="round"/>
+  <!-- nose guard -->
+  <path d="M58 58 H70 L67 76 H61 Z" fill="#c9a23a" stroke="#2a1a10" stroke-width="3" stroke-linejoin="round"/>
+  <!-- angry brows -->
+  <path d="M36 60 L56 68 L55 73 L36 67 Z" fill="#b8440c" stroke="#2a1a10" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M92 60 L72 68 L73 73 L92 67 Z" fill="#b8440c" stroke="#2a1a10" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- eyes -->
+  <ellipse cx="47" cy="74" rx="5" ry="4" fill="#fff" stroke="#2a1a10" stroke-width="2"/>
+  <ellipse cx="81" cy="74" rx="5" ry="4" fill="#fff" stroke="#2a1a10" stroke-width="2"/>
+  <circle cx="49" cy="74.5" r="2.2" fill="#2a1a10"/>
+  <circle cx="79" cy="74.5" r="2.2" fill="#2a1a10"/>
+  <!-- moustache -->
+  <path d="M64 80 C56 78 44 80 36 92 C48 92 58 90 64 86 C70 90 80 92 92 92 C84 80 72 78 64 80 Z" fill="#f47a2a" stroke="#2a1a10" stroke-width="3" stroke-linejoin="round"/>
+  <!-- gritted teeth -->
+  <path d="M54 93 H74 V100 H54 Z" fill="#fff" stroke="#2a1a10" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M59 93 V100 M64 93 V100 M69 93 V100" stroke="#2a1a10" stroke-width="2"/>
+  <!-- beard strands -->
+  <path d="M38 96 C40 102 44 106 48 108 M90 96 C88 102 84 106 80 108 M64 104 V114" fill="none" stroke="#b8440c" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

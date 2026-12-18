@@ -9,7 +9,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Nathan</RootNamespace>
     <AssemblyName>Nathan</AssemblyName>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
+    <ApplicationIcon>nathan.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
@@ -27,5 +28,6 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="ui\index.html" LogicalName="index.html" />
+    <EmbeddedResource Include="ui\logo.svg" LogicalName="logo.svg" />
   </ItemGroup>
 </Project>

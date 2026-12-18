@@ -2,6 +2,9 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Diagnostics.Eventing.Reader;
 using System.Management;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.Win32;
 
@@ -14,17 +17,29 @@ public record SecurityInfo(bool? RealTime, string? Antivirus, List<FirewallProfi
     int? DefinitionAgeDays, int? QuickScanAgeDays, int? FullScanAgeDays, bool? Uac, bool RestartPending);
 public record CrashEvent(DateTime Time, string Kind, string What, string Detail);
 public record StabilityInfo(int BlueScreens, int UnexpectedRestarts, int ProgramCrashes, int Freezes, int GraphicsResets, List<CrashEvent> Events);
-public record StartupItem(string Name, string Command, string Source, bool Enabled);
+public record StartupItem(string Key, string Name, string Command, string Source, bool Enabled);
 public record UpdateItem(string Name, string Id, string Current, string Available);
 public record UpdatesInfo(bool Checked, List<UpdateItem> Items, string? Note);
 public record CleanupItem(string Name, string Path, long Bytes);
 public record PcInfo(string Name, string Maker, string Model, string Windows, string WindowsVersion, DateTime? WindowsInstalled,
     string Processor, int Cores, long MemoryBytes, string Graphics, string Board, string BiosVersion, DateTime? BiosDate);
-public record Problem(string Id, string Severity, string Title, string Area, string Evidence, string Fix, string Page);
+public record Problem(string Id, string Severity, string Title, string Area, string Evidence, string Fix, string Page,
+    string? FixAction = null, string? FixArg = null, string? FixLabel = null);
+public record FolderBackup(string Name, string Path, string Protection);
+public record BackupInfo(List<FolderBackup> Folders, List<string> Software, DateTime? LastRestorePoint, DateTime? FileHistoryLast);
+public record AdapterInfo(string Name, string Type, long SpeedMbps, string Ip, string Gateway, string Dns);
+public record NetworkInfo(List<AdapterInfo> Adapters, double? GatewayMs, double? InternetMs, double? DnsMs, bool Online);
+public record ListeningPort(int Port, string Address, string Process);
+public record ExposureInfo(List<ListeningPort> Ports, bool? RemoteDesktop, bool? Smb1, List<string> Shares, bool? GuestEnabled, List<string> NetworkProfiles);
+public record DriverInfo(string Device, string Class, string Maker, string Version, DateTime? Date);
+public record DriversInfo(List<DriverInfo> Key, List<string> ProblemDevices);
+public record WindowsUpdateInfo(bool Checked, List<string> Pending, string? Note);
+public record Snapshot(DateTime Time, Dictionary<string, string> Problems, Dictionary<string, long> FreeBytes, int BlueScreens, int Crashes);
 
 public record ScanResult(DateTime Time, double Seconds, List<VolumeInfo> Volumes, List<DiskInfo> Disks, SecurityInfo Security,
     StabilityInfo Stability, List<StartupItem> Startup, int AppsInstalled, UpdatesInfo Updates, List<CleanupItem> Cleanup,
-    PcInfo Pc, List<Problem> Problems, List<string> Errors);
+    PcInfo Pc, BackupInfo Backups, NetworkInfo Network, ExposureInfo Exposure, DriversInfo Drivers, WindowsUpdateInfo WindowsUpdate,
+    long RecycleBinBytes, List<Problem> Problems, List<string> Errors);
 
 /// <summary>Looks the PC over and writes up what it finds. Read-only: it never changes anything.</summary>
 public sealed class Scanner
@@ -32,6 +47,8 @@ public sealed class Scanner
     readonly LiveSampler _live;
     readonly string _dismissedFile;
     readonly HashSet<string> _dismissed = new();
+    readonly string _historyFile;
+    List<Snapshot> _history = new();
     int _busy;
     volatile ScanResult? _result;
 
@@ -46,7 +63,17 @@ public sealed class Scanner
                     _dismissed.Add(id);
         }
         catch { /* start with nothing dismissed */ }
+        _historyFile = Path.Combine(dataDir, "history.json");
+        try
+        {
+            if (File.Exists(_historyFile))
+                _history = JsonSerializer.Deserialize<List<Snapshot>>(File.ReadAllText(_historyFile)) ?? new();
+        }
+        catch { _history = new(); }
     }
+
+    public ScanResult? Last => _result;
+    public bool Scanning => _busy == 1;
 
     public object State
     {
@@ -54,7 +81,9 @@ public sealed class Scanner
         {
             string[] dismissed;
             lock (_dismissed) dismissed = _dismissed.ToArray();
-            return new { scanning = _busy == 1, result = _result, dismissed };
+            Snapshot[] history;
+            lock (_dismissed) history = _history.ToArray();
+            return new { scanning = _busy == 1, result = _result, dismissed, history };
         }
     }
 
@@ -73,10 +102,28 @@ public sealed class Scanner
         if (Interlocked.Exchange(ref _busy, 1) == 1) return;
         Task.Run(() =>
         {
-            try { _result = RunScan(); }
+            try { _result = RunScan(); Remember(_result); }
             catch { /* keep the previous result */ }
             finally { Interlocked.Exchange(ref _busy, 0); }
         });
+    }
+
+    /// <summary>Runs a scan and waits for it. Used by the automated build test.</summary>
+    public ScanResult ScanNow() { _result = RunScan(); return _result; }
+
+    void Remember(ScanResult r)
+    {
+        var snap = new Snapshot(r.Time, r.Problems.ToDictionary(p => p.Id, p => p.Title),
+            r.Volumes.ToDictionary(v => v.Letter, v => v.FreeBytes), r.Stability.BlueScreens,
+            r.Stability.ProgramCrashes + r.Stability.Freezes);
+        lock (_dismissed)
+        {
+            // Keep one snapshot per hour at most, and about two months of them.
+            if (_history.Count > 0 && (snap.Time - _history[^1].Time).TotalMinutes < 60) _history[^1] = snap;
+            else _history.Add(snap);
+            if (_history.Count > 400) _history.RemoveRange(0, _history.Count - 400);
+            try { File.WriteAllText(_historyFile, JsonSerializer.Serialize(_history)); } catch { }
+        }
     }
 
     ScanResult RunScan()
@@ -94,18 +141,26 @@ public sealed class Scanner
         var tSecurity = Task.Run(() => Security(errors));
         var tStability = Task.Run(() => Stability(errors));
         var tStartup = Task.Run(() => Safe("Startup", Startup, new List<StartupItem>()));
-        var tApps = Task.Run(() => Safe("Installed apps", AppsInstalled, 0));
+        var tApps = Task.Run(() => Safe("Installed apps", InstalledApps, new List<string>()));
         var tUpdates = Task.Run(() => Safe("Updates", Updates, new UpdatesInfo(false, new(), "Could not check for updates.")));
         var tCleanup = Task.Run(() => Safe("Cleanup", Cleanup, new List<CleanupItem>()));
         var tPc = Task.Run(() => Pc(errors));
-        Task.WaitAll(tVolumes, tDisks, tSecurity, tStability, tStartup, tApps, tUpdates, tCleanup, tPc);
+        var tNetwork = Task.Run(() => Safe("Network", Network, new NetworkInfo(new(), null, null, null, true)));
+        var tExposure = Task.Run(() => Exposure(errors));
+        var tDrivers = Task.Run(() => Safe("Drivers", Drivers, new DriversInfo(new(), new())));
+        var tWu = Task.Run(() => WindowsUpdate());
+        var tBin = Task.Run(() => Safe("Recycle Bin", RecycleBinBytes, 0L));
+        Task.WaitAll(tVolumes, tDisks, tSecurity, tStability, tStartup, tApps, tUpdates, tCleanup, tPc, tNetwork, tExposure, tDrivers, tWu, tBin);
+        var backups = Safe("Backups", () => Backups(tApps.Result), new BackupInfo(new(), new(), null, null));
 
         var problems = BuildProblems(tVolumes.Result, tDisks.Result, tSecurity.Result, tStability.Result,
-            tStartup.Result, tUpdates.Result, tCleanup.Result, tPc.Result);
+            tStartup.Result, tUpdates.Result, tCleanup.Result, tPc.Result, backups, tNetwork.Result, tExposure.Result,
+            tDrivers.Result, tWu.Result);
 
         return new ScanResult(DateTime.UtcNow, Math.Round(sw.Elapsed.TotalSeconds, 1), tVolumes.Result, tDisks.Result,
-            tSecurity.Result, tStability.Result, tStartup.Result, tApps.Result, tUpdates.Result, tCleanup.Result,
-            tPc.Result, problems, errors.Distinct().ToList());
+            tSecurity.Result, tStability.Result, tStartup.Result, tApps.Result.Count, tUpdates.Result, tCleanup.Result,
+            tPc.Result, backups, tNetwork.Result, tExposure.Result, tDrivers.Result, tWu.Result, tBin.Result,
+            problems, errors.Distinct().ToList());
     }
 
     // ---------- helpers ----------
@@ -345,6 +400,8 @@ public sealed class Scanner
             return set;
         }
 
+        static string HiveName(RegistryKey hive) => hive == Registry.CurrentUser ? "HKCU" : "HKLM";
+
         void RunKey(RegistryKey hive, string path, string approved, string source)
         {
             try
@@ -355,7 +412,7 @@ public sealed class Scanner
                 foreach (var name in k.GetValueNames())
                 {
                     if (string.IsNullOrEmpty(name)) continue;
-                    list.Add(new StartupItem(name, k.GetValue(name)?.ToString() ?? "", source, !off.Contains(name)));
+                    list.Add(new StartupItem($"{HiveName(hive)}|{approved}|{name}", name, k.GetValue(name)?.ToString() ?? "", source, !off.Contains(name)));
                 }
             }
             catch { }
@@ -372,7 +429,7 @@ public sealed class Scanner
                 {
                     var file = Path.GetFileName(f);
                     if (file.Equals("desktop.ini", StringComparison.OrdinalIgnoreCase)) continue;
-                    list.Add(new StartupItem(Path.GetFileNameWithoutExtension(f), f, source, !off.Contains(file)));
+                    list.Add(new StartupItem($"{HiveName(hive)}|StartupFolder|{file}", Path.GetFileNameWithoutExtension(f), f, source, !off.Contains(file)));
                 }
             }
             catch { }
@@ -387,7 +444,7 @@ public sealed class Scanner
         return list.OrderByDescending(i => i.Enabled).ThenBy(i => i.Name).ToList();
     }
 
-    static int AppsInstalled()
+    static List<string> InstalledApps()
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         void Read(RegistryKey hive, string path)
@@ -413,7 +470,7 @@ public sealed class Scanner
         Read(Registry.LocalMachine, u);
         Read(Registry.LocalMachine, @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall");
         Read(Registry.CurrentUser, u);
-        return names.Count;
+        return names.OrderBy(n => n).ToList();
     }
 
     // ---------- updates ----------
@@ -452,7 +509,7 @@ public sealed class Scanner
 
     // ---------- cleanup ----------
 
-    static List<CleanupItem> Cleanup()
+    public static (string name, string path)[] CleanupPlaces()
     {
         var win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -464,6 +521,12 @@ public sealed class Scanner
             ("Program crash dumps", Path.Combine(local, "CrashDumps")),
             ("Windows error reports", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Microsoft", "Windows", "WER")),
         };
+        return places;
+    }
+
+    static List<CleanupItem> Cleanup()
+    {
+        var places = CleanupPlaces();
         var deadline = Stopwatch.StartNew();
         var list = new List<CleanupItem>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -489,12 +552,294 @@ public sealed class Scanner
             };
             foreach (var f in new DirectoryInfo(path).EnumerateFiles("*", options))
             {
+                if (Fixes.IsProtectedTemp(f.FullName)) continue;
                 try { total += f.Length; } catch { }
                 if (deadline.Elapsed.TotalSeconds > 25) break;
             }
         }
         catch { }
         return total;
+    }
+
+
+    // ---------- backups ----------
+
+    static readonly string[] BackupProducts =
+    {
+        "Backblaze", "Veeam", "Macrium", "Acronis", "Synology Drive", "Synology Active Backup", "CrashPlan", "IDrive", "Carbonite",
+        "Duplicati", "Arq", "Cove Data Protection", "Backup Manager", "Datto", "EaseUS Todo", "AOMEI Backupper", "Hyper Backup",
+        "SyncBack", "FreeFileSync", "Dropbox", "Google Drive", "pCloud", "Sync.com", "Nextcloud", "Resilio", "Syncthing", "UrBackup",
+    };
+
+    static BackupInfo Backups(List<string> installedApps)
+    {
+        var roots = new List<(string path, string name)>();
+        foreach (var v in new[] { "OneDrive", "OneDriveConsumer", "OneDriveCommercial" })
+        {
+            var p = Environment.GetEnvironmentVariable(v);
+            if (!string.IsNullOrWhiteSpace(p)) roots.Add((Path.TrimEndingDirectorySeparator(p), "OneDrive"));
+        }
+
+        DateTime? fhLast = null;
+        try
+        {
+            using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\FileHistory");
+            if (k?.GetValue("ProtectedUpToTime") is long ft && ft > 0) fhLast = DateTime.FromFileTimeUtc(ft);
+        }
+        catch { }
+        var fhRecent = fhLast.HasValue && (DateTime.UtcNow - fhLast.Value).TotalDays < 8;
+
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var folders = new (string name, string path, bool library)[]
+        {
+            ("Desktop", Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), true),
+            ("Documents", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), true),
+            ("Pictures", Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), true),
+            ("Videos", Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), true),
+            ("Music", Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), true),
+            ("Downloads", Path.Combine(profile, "Downloads"), false),
+        };
+        var list = new List<FolderBackup>();
+        foreach (var (name, path, library) in folders)
+        {
+            if (string.IsNullOrEmpty(path) || !Directory.Exists(path)) continue;
+            var protection = "None";
+            var root = roots.FirstOrDefault(r => path.StartsWith(r.path + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+            if (root.name != null) protection = "OneDrive";
+            else if (path.Contains(@"\Dropbox\", StringComparison.OrdinalIgnoreCase)) protection = "Dropbox";
+            else if (path.Contains(@"\Google Drive\", StringComparison.OrdinalIgnoreCase) || path.Contains(@"\My Drive\", StringComparison.OrdinalIgnoreCase)) protection = "Google Drive";
+            else if (library && fhRecent) protection = "File History";
+            else
+            {
+                // An empty folder has nothing to lose.
+                try { if (!Directory.EnumerateFileSystemEntries(path).Any(e => !e.EndsWith("desktop.ini", StringComparison.OrdinalIgnoreCase))) protection = "Empty"; }
+                catch { }
+            }
+            list.Add(new FolderBackup(name, path, protection));
+        }
+
+        var software = installedApps
+            .Where(a => BackupProducts.Any(b => a.Contains(b, StringComparison.OrdinalIgnoreCase)))
+            .Distinct(StringComparer.OrdinalIgnoreCase).Take(10).ToList();
+
+        DateTime? restore = null;
+        try
+        {
+            foreach (var r in Wmi(@"root\default", "SELECT CreationTime FROM SystemRestore"))
+            {
+                var d = WmiDate(Str(r, "CreationTime"));
+                if (d.HasValue && (restore == null || d > restore)) restore = d;
+            }
+        }
+        catch { /* System Restore is not available on every edition */ }
+
+        return new BackupInfo(list, software, restore, fhLast);
+    }
+
+    // ---------- network ----------
+
+    static NetworkInfo Network()
+    {
+        var adapters = new List<AdapterInfo>();
+        IPAddress? gateway = null;
+        foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            try
+            {
+                if (ni.OperationalStatus != OperationalStatus.Up) continue;
+                if (ni.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
+                var ip = ni.GetIPProperties();
+                var v4 = ip.UnicastAddresses.FirstOrDefault(a => a.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)?.Address;
+                var gw = ip.GatewayAddresses.FirstOrDefault(g => g.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)?.Address;
+                if (v4 == null) continue;
+                if (gw != null && gateway == null) gateway = gw;
+                var type = ni.NetworkInterfaceType switch
+                {
+                    NetworkInterfaceType.Wireless80211 => "Wi-Fi",
+                    NetworkInterfaceType.Ethernet or NetworkInterfaceType.GigabitEthernet => "Ethernet",
+                    _ => ni.NetworkInterfaceType.ToString(),
+                };
+                var virtualAdapter = ni.Description.Contains("Virtual", StringComparison.OrdinalIgnoreCase) || ni.Description.Contains("Hyper-V", StringComparison.OrdinalIgnoreCase)
+                    || ni.Description.Contains("VPN", StringComparison.OrdinalIgnoreCase) || ni.Description.Contains("TAP", StringComparison.Ordinal);
+                if (virtualAdapter && type == "Ethernet") type = "Virtual";
+                adapters.Add(new AdapterInfo(ni.Name, type, ni.Speed > 0 ? ni.Speed / 1_000_000 : 0, v4.ToString(), gw?.ToString() ?? "",
+                    string.Join(", ", ip.DnsAddresses.Where(d => d.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork).Select(d => d.ToString()))));
+            }
+            catch { }
+        }
+
+        static double? PingMs(IPAddress? target)
+        {
+            if (target == null) return null;
+            var times = new List<long>();
+            try
+            {
+                using var ping = new Ping();
+                for (var i = 0; i < 3; i++)
+                {
+                    var r = ping.Send(target, 1500);
+                    if (r.Status == IPStatus.Success) times.Add(r.RoundtripTime);
+                }
+            }
+            catch { }
+            return times.Count > 0 ? Math.Round(times.Average(), 1) : null;
+        }
+
+        var gatewayMs = PingMs(gateway);
+        var internetMs = PingMs(IPAddress.Parse("1.1.1.1")) ?? PingMs(IPAddress.Parse("8.8.8.8"));
+        double? dnsMs = null;
+        try
+        {
+            var sw = Stopwatch.StartNew();
+            var lookup = Dns.GetHostAddressesAsync("www.microsoft.com");
+            if (lookup.Wait(4000) && lookup.Result.Length > 0) dnsMs = Math.Round(sw.Elapsed.TotalMilliseconds, 0);
+        }
+        catch { }
+        return new NetworkInfo(adapters, gatewayMs, internetMs, dnsMs, internetMs.HasValue || dnsMs.HasValue);
+    }
+
+    // ---------- exposure ----------
+
+    static ExposureInfo Exposure(ConcurrentBag<string> errors)
+    {
+        var ports = new List<ListeningPort>();
+        try
+        {
+            var names = new Dictionary<long, string>();
+            foreach (var c in Wmi(@"root\StandardCimv2", "SELECT LocalAddress, LocalPort, OwningProcess FROM MSFT_NetTCPConnection WHERE State = 2"))
+            {
+                var addr = Str(c, "LocalAddress");
+                if (addr.StartsWith("127.") || addr == "::1") continue;
+                var pid = Num(c, "OwningProcess") ?? 0;
+                if (!names.TryGetValue(pid, out var name))
+                {
+                    try { using var p = Process.GetProcessById((int)pid); name = p.ProcessName; }
+                    catch { name = pid == 4 ? "System" : "Unknown"; }
+                    names[pid] = name;
+                }
+                var port = (int)(Num(c, "LocalPort") ?? 0);
+                if (!ports.Any(x => x.Port == port && x.Process == name))
+                    ports.Add(new ListeningPort(port, addr is "0.0.0.0" or "::" ? "All networks" : addr, name));
+            }
+        }
+        catch (Exception ex) { errors.Add("Open ports: " + ex.Message); }
+
+        bool? rdp = null;
+        try
+        {
+            using var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Terminal Server");
+            if (k?.GetValue("fDenyTSConnections") is int v) rdp = v == 0;
+        }
+        catch { }
+
+        bool? smb1 = null;
+        try
+        {
+            var c = Wmi(@"root\Microsoft\Windows\SMB", "SELECT EnableSMB1Protocol FROM MSFT_SmbServerConfiguration").FirstOrDefault();
+            if (c != null) smb1 = Flag(c, "EnableSMB1Protocol");
+        }
+        catch { }
+
+        var shares = new List<string>();
+        try
+        {
+            foreach (var s in Wmi(@"root\cimv2", "SELECT Name, Path, Type FROM Win32_Share"))
+            {
+                var name = Str(s, "Name");
+                if ((Num(s, "Type") ?? -1) != 0 || name.EndsWith('$')) continue;
+                shares.Add($"{name} ({Str(s, "Path")})");
+            }
+        }
+        catch (Exception ex) { errors.Add("Shared folders: " + ex.Message); }
+
+        bool? guest = null;
+        try
+        {
+            var g = Wmi(@"root\cimv2", "SELECT Disabled FROM Win32_UserAccount WHERE LocalAccount = True AND SID LIKE '%-501'").FirstOrDefault();
+            if (g != null) guest = Flag(g, "Disabled") == false;
+        }
+        catch { }
+
+        var profiles = new List<string>();
+        try
+        {
+            foreach (var n in Wmi(@"root\StandardCimv2", "SELECT Name, NetworkCategory FROM MSFT_NetConnectionProfile"))
+                profiles.Add($"{Str(n, "Name")}: {(Num(n, "NetworkCategory") switch { 0 => "Public", 1 => "Private", 2 => "Work domain", _ => "Unknown" })}");
+        }
+        catch { }
+
+        return new ExposureInfo(ports.OrderBy(p => p.Port).ToList(), rdp, smb1, shares, guest, profiles);
+    }
+
+    // ---------- drivers ----------
+
+    static DriversInfo Drivers()
+    {
+        var key = new List<DriverInfo>();
+        var classes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["DISPLAY"] = "Graphics", ["NET"] = "Network", ["MEDIA"] = "Sound", ["SCSIADAPTER"] = "Storage", ["HDC"] = "Storage", ["BLUETOOTH"] = "Bluetooth",
+        };
+        foreach (var d in Wmi(@"root\cimv2", "SELECT DeviceName, DeviceClass, DriverProviderName, DriverVersion, DriverDate FROM Win32_PnPSignedDriver"))
+        {
+            var cls = Str(d, "DeviceClass");
+            var maker = Str(d, "DriverProviderName");
+            if (!classes.TryGetValue(cls, out var friendly)) continue;
+            if (maker.Length == 0 || maker.Contains("Microsoft", StringComparison.OrdinalIgnoreCase)) continue;
+            var device = Str(d, "DeviceName");
+            if (key.Any(k => k.Device == device)) continue;
+            key.Add(new DriverInfo(device, friendly, maker, Str(d, "DriverVersion"), WmiDate(Str(d, "DriverDate"))));
+        }
+
+        var broken = new List<string>();
+        foreach (var d in Wmi(@"root\cimv2", "SELECT Name, ConfigManagerErrorCode FROM Win32_PnPEntity WHERE ConfigManagerErrorCode <> 0"))
+        {
+            var code = Num(d, "ConfigManagerErrorCode") ?? 0;
+            if (code is 22 or 45) continue; // switched off on purpose, or simply unplugged
+            var name = Str(d, "Name");
+            broken.Add($"{(name.Length > 0 ? name : "Unknown device")} (code {code})");
+        }
+        return new DriversInfo(key.OrderBy(k => k.Class).ThenBy(k => k.Device).ToList(), broken);
+    }
+
+    // ---------- Windows Update ----------
+
+    static WindowsUpdateInfo WindowsUpdate()
+    {
+        var task = Task.Run(() =>
+        {
+            var type = Type.GetTypeFromProgID("Microsoft.Update.Session") ?? throw new InvalidOperationException("Windows Update is not available");
+            dynamic session = Activator.CreateInstance(type)!;
+            dynamic searcher = session.CreateUpdateSearcher();
+            dynamic result = searcher.Search("IsInstalled=0 and IsHidden=0 and Type='Software'");
+            var titles = new List<string>();
+            int count = result.Updates.Count;
+            for (var i = 0; i < count; i++) titles.Add((string)result.Updates[i].Title);
+            return titles;
+        });
+        try
+        {
+            if (task.Wait(TimeSpan.FromSeconds(150))) return new WindowsUpdateInfo(true, task.Result, null);
+            return new WindowsUpdateInfo(false, new(), "Windows Update took too long to answer. Try Scan now again later.");
+        }
+        catch (Exception ex)
+        {
+            return new WindowsUpdateInfo(false, new(), "Could not ask Windows Update: " + (ex.InnerException?.Message ?? ex.Message));
+        }
+    }
+
+    // ---------- recycle bin ----------
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct SHQUERYRBINFO { public int cbSize; public long i64Size; public long i64NumItems; }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    static extern int SHQueryRecycleBin(string? root, ref SHQUERYRBINFO info);
+
+    static long RecycleBinBytes()
+    {
+        var info = new SHQUERYRBINFO { cbSize = Marshal.SizeOf<SHQUERYRBINFO>() };
+        return SHQueryRecycleBin(null, ref info) == 0 ? info.i64Size : 0;
     }
 
     // ---------- this PC ----------
@@ -524,22 +869,26 @@ public sealed class Scanner
     // ---------- problems ----------
 
     List<Problem> BuildProblems(List<VolumeInfo> volumes, List<DiskInfo> disks, SecurityInfo sec, StabilityInfo stab,
-        List<StartupItem> startup, UpdatesInfo updates, List<CleanupItem> cleanup, PcInfo pc)
+        List<StartupItem> startup, UpdatesInfo updates, List<CleanupItem> cleanup, PcInfo pc, BackupInfo backups,
+        NetworkInfo net, ExposureInfo exp, DriversInfo drivers, WindowsUpdateInfo wu)
     {
         var p = new List<Problem>();
-        void Add(string id, string severity, string title, string area, string evidence, string fix, string page) =>
-            p.Add(new Problem(id, severity, title, area, evidence, fix, page));
+        void Add(string id, string severity, string title, string area, string evidence, string fix, string page,
+            string? action = null, string? arg = null, string? label = null) =>
+            p.Add(new Problem(id, severity, title, area, evidence, fix, page, action, arg, label));
         static string Gb(double bytes) => bytes >= 1099511627776 ? $"{bytes / 1099511627776:0.0} TB" : $"{bytes / 1073741824:0.0} GB";
 
         // Security
         if (sec.RealTime == false)
             Add("sec-realtime", "important", "Real-time virus protection is off", "Security",
                 "Neither Microsoft Defender nor another antivirus reports that it is watching files as they are opened.",
-                "Open Windows Security > Virus & threat protection > Manage settings and turn Real-time protection on.", "security");
+                "Open Windows Security > Virus & threat protection > Manage settings and turn Real-time protection on.", "security",
+                "open", "security", "Open Windows Security");
         foreach (var f in sec.Firewall.Where(f => !f.Enabled))
             Add("sec-firewall-" + f.Name.ToLowerInvariant(), "important", $"The firewall is off for {f.Name} networks", "Security",
                 $"Windows Firewall reports the {f.Name} profile as disabled.",
-                "Open Windows Security > Firewall & network protection and turn the firewall on for that network type. Leave it off only if another firewall product has replaced it.", "security");
+                "Open Windows Security > Firewall & network protection and turn the firewall on for that network type. Leave it off only if another firewall product has replaced it.", "security",
+                "firewall-on", f.Name, "Turn it on");
         if (sec.Uac == false)
             Add("sec-uac", "important", "User Account Control is off", "Security",
                 "Programs can make changes to the whole PC without asking first.",
@@ -551,11 +900,13 @@ public sealed class Scanner
         if (sec.DefinitionAgeDays is > 7)
             Add("sec-definitions", "worth", $"Virus definitions are {sec.DefinitionAgeDays} days old", "Security",
                 "Defender normally refreshes its definitions at least daily.",
-                "Open Windows Security > Virus & threat protection > Protection updates and choose Check for updates.", "security");
+                "Open Windows Security > Virus & threat protection > Protection updates and choose Check for updates.", "security",
+                "defender-update", null, "Update now");
         if (sec.QuickScanAgeDays is > 14 && sec.FullScanAgeDays is null or > 14)
             Add("sec-scan", "minor", $"No virus scan for {sec.QuickScanAgeDays} days", "Security",
                 "Defender has not completed a quick or full scan recently.",
-                "Open Windows Security > Virus & threat protection and run a Quick scan.", "security");
+                "Open Windows Security > Virus & threat protection and run a Quick scan.", "security",
+                "defender-quick-scan", null, "Run a quick scan");
         if (sec.RestartPending)
             Add("sec-restart", "minor", "Windows is waiting for a restart to finish updates", "Updates",
                 "An update has been installed but will not take effect until the PC restarts.",
@@ -618,21 +969,86 @@ public sealed class Scanner
         if (enabled > 15)
             Add("startup-many", "worth", $"{enabled} programs start with Windows", "Startup",
                 "Each one lengthens start-up and keeps using memory afterwards.",
-                "Open Task Manager > Startup apps and disable the ones you do not need running all the time. Disabling does not uninstall anything.", "startup");
+                "Switch off the ones you do not need on the Startup page. Switching off does not uninstall anything and can be undone.", "startup");
 
         // Updates
         if (updates.Checked && updates.Items.Count > 0)
             Add("updates-apps", updates.Items.Count > 20 ? "worth" : "minor",
                 updates.Items.Count == 1 ? "1 app has a newer version" : $"{updates.Items.Count} apps have newer versions", "Updates",
                 "winget, the Windows package manager, lists newer versions for these apps.",
-                "Updates often fix security holes. In a terminal run \"winget upgrade --all\", or update the ones you care about from the Updates page list.", "updates");
+                "Updates often fix security holes. In a terminal run \"winget upgrade --all\", or update the ones you care about from the Updates page list.", "updates",
+                "update-all-apps", null, "Update all");
 
         // Cleanup
         var junk = cleanup.Sum(c => c.Bytes);
         if (junk > 5L * 1073741824)
             Add("cleanup", "minor", $"{Gb(junk)} of temporary files can be cleared", "Cleanup",
                 "Temporary files, old update downloads and crash dumps.",
-                "Open Settings > System > Storage > Cleanup recommendations, or run Disk Clean-up.", "dashboard");
+                "Clear them from the Cleanup page.", "cleanup", "clean-temp", null, "Clear them");
+
+
+        // Windows Update
+        if (wu.Checked && wu.Pending.Count > 0)
+            Add("winupdate", wu.Pending.Any(t => t.Contains("Security", StringComparison.OrdinalIgnoreCase) || t.Contains("Cumulative", StringComparison.OrdinalIgnoreCase)) ? "worth" : "minor",
+                wu.Pending.Count == 1 ? "1 Windows update is waiting" : $"{wu.Pending.Count} Windows updates are waiting", "Updates",
+                string.Join("; ", wu.Pending.Take(4)) + (wu.Pending.Count > 4 ? "; and more." : "."),
+                "Open Windows Update and install them. Nathan does not install Windows updates itself because they can need a restart at a time of your choosing.", "updates",
+                "open", "windowsupdate", "Open Windows Update");
+
+        // Backups
+        var unprotected = backups.Folders.Where(f => f.Protection == "None" && f.Name != "Downloads").ToList();
+        if (unprotected.Count > 0)
+            Add("backup-folders", backups.Software.Count > 0 ? "minor" : "worth",
+                unprotected.Count == 1 ? $"Your {unprotected[0].Name} folder has no backup copy that Nathan can see" : $"{unprotected.Count} important folders have no backup copy that Nathan can see", "Backups",
+                string.Join(", ", unprotected.Select(f => f.Name)) + " are not inside OneDrive or another synced folder and File History is not running." +
+                (backups.Software.Count > 0 ? $" Backup software is installed ({string.Join(", ", backups.Software.Take(3))}), which may already cover them; Nathan cannot see inside it." : ""),
+                "If nothing else backs these up, turn on OneDrive folder backup or File History, or add them to your backup software. A drive failure would lose them.", "backups");
+
+        // Network
+        if (!net.Online)
+            Add("net-offline", "worth", "No internet connection at the time of the scan", "Network",
+                "Nathan could not reach the internet or look up a website name.",
+                "Check the router and cable or Wi-Fi, then scan again.", "network");
+        foreach (var a in net.Adapters.Where(a => a.Type == "Ethernet" && a.SpeedMbps is > 0 and <= 100))
+            Add("net-slowlink-" + a.Name, "minor", $"The network cable on \"{a.Name}\" is only connecting at {a.SpeedMbps} Mbps", "Network",
+                "Modern wired connections normally link at 1,000 Mbps or more.",
+                "Usually a damaged or old cable, or an old switch or router port. Try a different cable first.", "network");
+        if (net.GatewayMs is > 30)
+            Add("net-gateway", "minor", $"Replies from your router are slow ({net.GatewayMs} ms)", "Network",
+                "A router on the same network should answer in a few milliseconds.",
+                "On Wi-Fi this usually means a weak signal or a crowded channel. Move closer or use a cable.", "network");
+
+        // Exposure
+        if (exp.GuestEnabled == true)
+            Add("exp-guest", "important", "The Guest account is switched on", "Exposure",
+                "Anyone can sign in to this PC without a password using the Guest account.",
+                "Open Computer Management > Local Users and Groups > Users, open Guest and tick \"Account is disabled\".", "exposure");
+        if (exp.Smb1 == true)
+            Add("exp-smb1", "worth", "The old SMB1 file sharing protocol is switched on", "Exposure",
+                "SMB1 is the protocol the WannaCry ransomware spread through. Windows has not needed it for years.",
+                "Open \"Turn Windows features on or off\" and untick SMB 1.0/CIFS File Sharing Support. Keep it only if a very old NAS or printer needs it.", "exposure");
+        if (exp.RemoteDesktop == true)
+            Add("exp-rdp", "minor", "Remote Desktop is switched on", "Exposure",
+                "Other computers on the network can attempt to sign in to this PC.",
+                "Fine if you use it. Make sure your router does not forward port 3389 from the internet, and switch it off in Settings > System > Remote Desktop if you do not use it.", "exposure");
+
+        // Drivers
+        if (drivers.ProblemDevices.Count > 0)
+            Add("drv-problem", "worth",
+                drivers.ProblemDevices.Count == 1 ? "1 device has a driver problem" : $"{drivers.ProblemDevices.Count} devices have a driver problem", "Drivers",
+                string.Join("; ", drivers.ProblemDevices.Take(5)) + ".",
+                "Open Device Manager and look for the yellow warning triangle. Install the driver from the device maker's website.", "drivers",
+                "open", "devicemanager", "Open Device Manager");
+        foreach (var d in drivers.Key.Where(d => d.Class == "Graphics" && d.Date is { } dt && (DateTime.UtcNow - dt).TotalDays > 540))
+            Add("drv-old-" + d.Device, "minor", $"The graphics driver for {d.Device} is {(DateTime.UtcNow - d.Date!.Value).TotalDays / 365:0.0} years old", "Drivers",
+                $"Version {d.Version} from {d.Maker}.",
+                "Newer graphics drivers fix crashes and security issues. Download the current one from the card maker's website. Nathan does not install drivers itself.", "drivers");
+
+        // System Restore
+        if (backups.LastRestorePoint is { } rp && (DateTime.UtcNow - rp).TotalDays > 60)
+            Add("restore-old", "minor", $"The newest restore point is {(DateTime.UtcNow - rp).TotalDays:0} days old", "Backups",
+                "Restore points let you undo a bad driver or update.",
+                "Create a fresh one from the Tools page.", "tools", "restore-point", null, "Create one now");
 
         // BIOS: informational only. Flashing a BIOS carries risk, so this is never more than minor.
         if (pc.BiosDate is { } bd && (DateTime.UtcNow - bd).TotalDays > 3 * 365)

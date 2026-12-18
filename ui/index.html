@@ -18,11 +18,12 @@
   a:hover { text-decoration: underline; }
   nav { width: 208px; flex: none; background: var(--side); border-right: 1px solid var(--line); padding: 16px 10px; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
   .logo { font-size: 18px; font-weight: 700; padding: 2px 10px 16px; display: flex; align-items: center; gap: 9px; }
+  .logo img { display: block; }
   .logo i { width: 12px; height: 12px; border-radius: 50%; background: var(--brand); display: inline-block; box-shadow: 0 0 0 4px rgba(242,178,62,.18); }
-  nav button { all: unset; display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 7px; color: var(--muted); cursor: pointer; margin-bottom: 2px; }
-  nav button:hover { background: var(--panel); color: var(--text); }
-  nav button.on { background: var(--panel2); color: var(--brand); font-weight: 600; }
-  nav button:focus-visible, .btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+  #nav button { all: unset; display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 7px; color: var(--muted); cursor: pointer; margin-bottom: 2px; }
+  #nav button:hover { background: var(--panel); color: var(--text); }
+  #nav button.on { background: var(--panel2); color: var(--brand); font-weight: 600; }
+  #nav button:focus-visible, .vk:focus-visible, .btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
   .count { background: var(--panel2); color: var(--text); border-radius: 10px; font-size: 11px; padding: 1px 7px; font-weight: 600; }
   nav .foot { margin-top: auto; padding: 10px 12px; font-size: 12px; color: var(--muted); }
   main { flex: 1; padding: 22px 28px 60px; min-width: 0; max-width: 1500px; }
@@ -55,7 +56,7 @@
   .pill.muted { background: var(--panel2); color: var(--muted); }
   svg.spark { width: 100%; height: 38px; display: block; margin-top: 6px; }
   .cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; }
-  @media (max-width: 1000px) { .cols { grid-template-columns: 1fr; } nav { width: 64px; } nav button span.t, .logo span, nav .foot { display: none; } }
+  @media (max-width: 1000px) { .cols { grid-template-columns: 1fr; } nav { width: 64px; } #nav button span.t, .logo span, nav .foot { display: none; } }
   table { width: 100%; border-collapse: collapse; }
   th { text-align: left; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; padding: 8px 8px 6px 0; }
   td { padding: 8px 8px 8px 0; border-top: 1px solid var(--line); vertical-align: top; }
@@ -75,14 +76,29 @@
   .row { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
   .muted { color: var(--muted); }
   .empty { color: var(--muted); padding: 14px 0; }
+  .rant { color: var(--brand); font-style: italic; margin: 3px 0; }
+  .vk { all: unset; cursor: pointer; display: block; margin-bottom: 8px; color: var(--muted); }
+  .vk.on { color: var(--brand); font-weight: 600; }
+  .jobs { margin-bottom: 14px; }
+  .job { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--info); border-radius: 8px; padding: 9px 14px; margin-bottom: 6px; }
+  .job.done { border-left-color: var(--good); } .job.failed { border-left-color: var(--bad); }
+  .job pre { margin: 8px 0 0; max-height: 220px; overflow: auto; white-space: pre-wrap; font: 12px Consolas, monospace; color: var(--muted); }
+  .spin { display: inline-block; width: 11px; height: 11px; border: 2px solid var(--info); border-right-color: transparent; border-radius: 50%; animation: sp 0.9s linear infinite; margin-right: 8px; vertical-align: -1px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+  .btn.fix { background: var(--brand); color: #1b1404; border: 0; font-weight: 600; }
+  .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .tool { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+  .tool:first-of-type { border-top: 0; }
+  nav { overflow-y: auto; }
   .mono { font-family: Consolas, monospace; font-size: 12px; color: var(--muted); word-break: break-all; }
 </style>
 </head>
 <body>
 <nav>
-  <div class="logo"><i></i><span>Nathan</span></div>
+  <div class="logo"><img src="/logo.svg" width="34" height="34" alt=""><span>Nathan</span></div>
   <div id="nav"></div>
-  <div class="foot" id="foot"></div>
+  <div class="foot"><button class="vk" id="vk" title="The same facts, delivered by Nathan himself. Contains swearing."></button><span id="foot"></span></div>
 </nav>
 <main id="main"><div class="panel">Starting…</div></main>
 
@@ -90,8 +106,69 @@
 "use strict";
 const PAGES = [
   ["dashboard", "Dashboard"], ["problems", "Problems"], ["crashes", "Crashes"], ["drives", "Drive health"],
-  ["security", "Security"], ["startup", "Startup"], ["updates", "Updates"], ["mypc", "My PC"],
+  ["backups", "Backups"], ["network", "Network"], ["exposure", "Exposure"],
+  ["security", "Security"], ["updates", "Updates"], ["drivers", "Drivers"], ["cleanup", "Cleanup"], ["startup", "Startup"],
+  ["tools", "Repair tools"], ["report", "Weekly report"], ["mypc", "My PC"],
 ];
+// Fixes can only be asked for from Nathan's own window, never from an ordinary browser tab.
+const canFix = !!(window.chrome && window.chrome.webview);
+const fix = (action, arg) => canFix && window.chrome.webview.postMessage({ action, arg: arg ?? null });
+const fixBtn = (action, arg, label, cls = "fix") => canFix ? `<button class="btn ghost ${cls}" data-fix="${esc(action)}" data-arg="${esc(arg ?? "")}">${esc(label)}</button>` : "";
+let jobs = null, openJobs = new Set();
+
+// ---------- Viking mode: the same facts, delivered by Nathan himself ----------
+let viking = false;
+try { viking = localStorage.getItem("viking") == "1"; } catch { }
+const RANTS = [
+  ["sec-realtime", ["No antivirus running. NONE. You've left the longhouse door wide open and hung a sign saying 'free shit inside'. Turn it on, you absolute turnip.",
+                    "Real-time protection is OFF. I've seen sheep with better survival instincts. Fix it before I throw this PC in a fjord."]],
+  ["sec-firewall", ["The firewall is off. OFF! That's not a shield wall, that's a bloody welcome mat. Put it back up.",
+                    "Who turned the firewall off? Was it you? It was you. Odin's beard, you're a liability."]],
+  ["sec-uac", ["You switched off User Account Control. So anything can do anything. Brilliant. Why not hand the raiders the keys and a packed lunch?"]],
+  ["sec-secureboot", ["Secure Boot is off. It's ONE setting in the BIOS, you donkey. My grandmother could enable it and she's been dead since the ninth century."]],
+  ["sec-definitions", ["Your virus definitions are stale. STALE. Like a week-old herring. Update the damn things."]],
+  ["sec-scan", ["When did you last run a virus scan? Don't answer, I can see it, and it's a fucking disgrace."]],
+  ["sec-restart", ["Windows has been begging for a restart. It's not a suggestion, you stubborn goat. Restart it."]],
+  ["disk-health", ["This drive is DYING. It's telling you it's dying. And you're sat there like a pudding. Back it up NOW, then replace it.",
+                   "The drive is on its way to Valhalla and it's taking your files with it. Move, you muppet!"]],
+  ["disk-errors", ["Read errors. On a drive you're still trusting with your data. Bold. Stupid, but bold."]],
+  ["disk-temp", ["That drive is hot enough to roast a boar on. When did you last clean the dust out, you filthy animal?"]],
+  ["disk-wear", ["You've worn this SSD down to the bloody nub. Start saving for a new one."]],
+  ["vol-full", ["The drive is FULL. Rammed. Like a longship loaded by an idiot. Delete something before Windows chokes.",
+                "No space left. What are you hoarding in there, you magpie? Clear it out!"]],
+  ["vol-low", ["That drive's nearly full. Sort it out now, not when it's on fire. Use your head for once."]],
+  ["stab-bluescreen", ["Blue screens! It's crashing and you just... carried on? What is WRONG with you? It's RAW! Sort your drivers out.",
+                       "A blue screen is the PC screaming. You heard it scream and made a cup of tea. Unbelievable."]],
+  ["stab-restarts", ["It keeps dropping dead without shutting down. Either your power supply's knackered or you keep mashing the button like a troll. Which is it?"]],
+  ["stab-gpu", ["The graphics driver keeps falling over like a drunk at a feast. Update the bloody thing."]],
+  ["stab-app", ["Same program, crashing again and again, and you keep opening it. That's not persistence, that's stupidity. Reinstall it."]],
+  ["startup-many", ["Look at all this crap starting with Windows! It's a PC, not a bloody mead hall. Half of these can sod off.",
+                    "No wonder it takes an age to start. You've invited every freeloader in the village. Turn some OFF."]],
+  ["updates-apps", ["Out of date. All of it. You've been clicking 'remind me later' since the Bronze Age, haven't you? UPDATE.",
+                    "These apps are so old they belong in a burial mound. Press the button, you lazy sod."]],
+  ["winupdate", ["Windows updates, just sitting there, waiting. Like me, waiting for you to do ONE thing right. Install them."]],
+  ["cleanup", ["Gigabytes of junk. Temporary files! TEMPORARY! They were supposed to leave. Clear them out, you hoarder."]],
+  ["bios-age", ["Your BIOS is ancient. I'm not saying touch it. I know what you're like. Just be ashamed."]],
+  ["mem-commit", ["It's out of memory because you've got four hundred tabs open, you gannet. Close something!"]],
+  ["uptime", ["When did you last restart this thing? It's been awake longer than a berserker on mushrooms. Turn it off and on again. Yes, really."]],
+  ["backup-folders", ["NO BACKUP. None. One dead drive and your whole life goes up like a funeral ship. Are you thick? Back it up!",
+                      "You've got no backup and you're calm about it. That's not bravery, you plank, that's brain damage."]],
+  ["restore-old", ["Your newest restore point is older than my axe. Make a new one, it takes a minute, you idle lump."]],
+  ["net-offline", ["No internet. Have you tried the router? Of course you haven't. Go and look at it, you useless lump."]],
+  ["net-slowlink", ["Your cable's crawling along at a pathetic 100. It's a network cable, not a piece of wet string. Replace it."]],
+  ["net-gateway", ["Your own router takes that long to answer? It's in the same bloody house! Move closer or plug in a cable."]],
+  ["exp-guest", ["The Guest account is ON. Anyone can stroll in. Why not leave the treasure outside with a note? Disable it, you numpty."]],
+  ["exp-smb1", ["SMB1. In this day and age. That's the hole WannaCry sailed straight through, you fossil. Turn it OFF."]],
+  ["exp-rdp", ["Remote Desktop is on. If that's forwarded to the internet I will personally come round and burn your router."]],
+  ["drv-problem", ["Devices with broken drivers. Little yellow triangles of shame. Did you not NOTICE? Fix them."]],
+  ["drv-old", ["That graphics driver is a museum piece. Go to the maker's site and get the new one. It's not hard. Even for you."]],
+];
+const GENERIC = ["That's wrong. Fix it, you donkey.", "Look at the state of this. By Thor's hairy arse, sort it out."];
+function rant(id) {
+  const hit = RANTS.find(r => id.startsWith(r[0])), list = hit ? hit[1] : GENERIC;
+  let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return list[h % list.length];
+}
 let live = null, scan = null, page = "dashboard", openProblems = new Set(), showDismissed = false;
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -147,11 +224,12 @@ function problemRows(list, dismissed) {
       <span><span class="pill ${SEV[p.severity][0]}">${SEV[p.severity][1]}</span></span>
       <div>
         <div class="t" data-open="${esc(p.id)}">${esc(p.title)}</div>
-        <div class="sub">${esc(p.area)}</div>
+        ${viking ? `<div class="rant">${esc(rant(p.id))}</div>` : ""}<div class="sub">${esc(p.area)}</div>
         <div class="more"><p><b>What we saw:</b> ${esc(p.evidence)}</p><p><b>What to do:</b> ${esc(p.fix)}</p>
           ${p.page !== page && p.page !== "dashboard" ? `<a data-go="${esc(p.page)}">Open ${esc(p.area)} →</a>` : ""}</div>
       </div>
-      <button class="btn ghost" data-dismiss="${esc(p.id)}" data-restore="${dismissed ? 1 : 0}">${dismissed ? "Restore" : "Dismiss"}</button>
+      <div class="acts">${!dismissed && p.fixAction ? fixBtn(p.fixAction, p.fixArg, p.fixLabel || "Fix it") : ""}
+        <button class="btn ghost" data-dismiss="${esc(p.id)}" data-restore="${dismissed ? 1 : 0}">${dismissed ? "Restore" : "Dismiss"}</button></div>
     </div>`).join("");
 }
 function volumeBars(vols) {
@@ -222,6 +300,9 @@ function dashboard() {
   const imp = active.filter(p => p.severity == "important").length, worth = active.filter(p => p.severity == "worth").length;
   let banner;
   if (!r) banner = `<div class="banner info"><b>First look in progress…</b>Checking drives, security, crash history, startup programs and updates. This takes up to a minute or two.</div>`;
+  else if (viking && imp) banner = `<div class="banner bad"><b>${imp} important ${imp == 1 ? "problem" : "problems"}. What have you DONE?</b>I leave you alone with one computer. ONE. Get down that list and fix it, you walnut.</div>`;
+  else if (viking && active.length) banner = `<div class="banner warn"><b>Nothing's on fire. Yet.</b>${active.length} ${active.length == 1 ? "thing" : "things"} you've been ignoring, you lazy sod. I can wait. I've got an axe and all day.</div>`;
+  else if (viking) banner = `<div class="banner good"><b>Nothing wrong. Suspicious.</b>Either you've finally listened or you've broken the scanner. I'm watching you.</div>`;
   else if (imp) banner = `<div class="banner bad"><b>${imp} important ${imp == 1 ? "thing needs" : "things need"} attention.</b>Start with the Problems list below.</div>`;
   else if (active.length) banner = `<div class="banner good"><b>Nothing urgent.</b>${active.length} smaller ${active.length == 1 ? "thing is" : "things are"} worth a look when you have time.</div>`;
   else banner = `<div class="banner good"><b>All clear.</b>Nothing needs attention.</div>`;
@@ -231,10 +312,10 @@ function dashboard() {
     const junk = r.cleanup.reduce((a, c) => a + c.bytes, 0), st = r.stability;
     body += `<div class="panel tiles">
       <div class="tile"><div class="label">Problems to look at</div><div class="big">${active.length}</div><a data-go="problems">View →</a></div>
-      <div class="tile"><div class="label">Space to clean</div><div class="big">${bytes(junk)}</div><span class="sub">temporary files</span></div>
+      <div class="tile"><div class="label">Space to clean</div><div class="big">${bytes(junk)}</div><a data-go="cleanup">View →</a></div>
       <div class="tile"><div class="label">Apps installed</div><div class="big">${r.appsInstalled}</div><span class="sub">&nbsp;</span></div>
       <div class="tile"><div class="label">Start with Windows</div><div class="big">${r.startup.filter(s => s.enabled).length}</div><a data-go="startup">View →</a></div>
-      <div class="tile"><div class="label">Updates</div><div class="big">${r.updates.checked ? r.updates.items.length : "–"}</div><a data-go="updates">View →</a></div>
+      <div class="tile"><div class="label">Updates</div><div class="big">${(r.updates.checked ? r.updates.items.length : 0) + (r.windowsUpdate.checked ? r.windowsUpdate.pending.length : 0)}</div><a data-go="updates">View →</a></div>
     </div>`;
   }
   body += `<div class="head" style="margin:18px 0 8px"><h2>Live performance</h2><span class="sub">updated every second</span></div><div id="live">${liveTiles()}</div>
@@ -290,9 +371,7 @@ function pageDrives() {
       <tr><td><b>${esc(d.name)}</b></td><td>${esc(d.type)}</td><td class="n">${bytes(d.sizeBytes)}</td><td class="${hc(d.health)}">${esc(d.health)}</td>
       <td class="n">${d.tempC != null ? d.tempC + " °C" : "–"}</td><td class="n">${d.wearPercent != null ? d.wearPercent + "%" : "–"}</td>
       <td class="n">${d.powerOnHours != null ? Math.round(d.powerOnHours / 24).toLocaleString() + " days" : "–"}</td><td class="n">${d.readErrors ?? "–"}</td></tr>`).join("")}</table>` : `<div class="empty">Windows did not report any physical drives.</div>`}</div>
-    <div class="panel"><h2>Free space</h2><div style="margin-top:10px">${volumeBars(r.volumes)}</div></div>
-    <div class="panel"><h2>Space that could be cleared</h2><div class="sub">Sizes only. Clear these through Settings &gt; System &gt; Storage.</div>
-      <table>${r.cleanup.map(c => `<tr><td><b>${esc(c.name)}</b><div class="mono">${esc(c.path)}</div></td><td class="n">${bytes(c.bytes)}</td></tr>`).join("")}</table></div>`;
+    <div class="panel"><h2>Free space</h2><div style="margin-top:10px">${volumeBars(r.volumes)}</div></div>`;
 }
 function pageSecurity() {
   const s = scan?.result?.security; if (!s) return needScan();
@@ -302,16 +381,118 @@ function pageSecurity() {
 }
 function pageStartup() {
   const list = scan?.result?.startup; if (!list) return needScan();
-  return `<div class="panel"><div class="sub">${list.filter(s => s.enabled).length} switched on, ${list.filter(s => !s.enabled).length} switched off. Change these in Task Manager &gt; Startup apps.</div>
-    <table><tr><th>Program</th><th>Starts for</th><th>State</th></tr>${list.map(s => `
-      <tr><td><b>${esc(s.name)}</b><div class="mono">${esc(s.command)}</div></td><td>${esc(s.source)}</td><td>${s.enabled ? `<span class="on-good">On</span>` : `<span class="muted">Off</span>`}</td></tr>`).join("")}</table></div>`;
+  return `<div class="panel"><div class="sub">${list.filter(s => s.enabled).length} switched on, ${list.filter(s => !s.enabled).length} switched off. Switching one off does not uninstall it, and you can switch it back on here.</div>
+    <table><tr><th>Program</th><th>Starts for</th><th>State</th><th></th></tr>${list.map(s => `
+      <tr><td><b>${esc(s.name)}</b><div class="mono">${esc(s.command)}</div></td><td>${esc(s.source)}</td><td>${s.enabled ? `<span class="on-good">On</span>` : `<span class="muted">Off</span>`}</td>
+      <td class="n">${fixBtn(s.enabled ? "startup-disable" : "startup-enable", s.key, s.enabled ? "Switch off" : "Switch on", "")}</td></tr>`).join("")}</table></div>`;
 }
 function pageUpdates() {
-  const u = scan?.result?.updates; if (!u) return needScan();
-  if (!u.checked) return `<div class="panel">${esc(u.note || "Could not check for updates.")}</div>`;
-  return `<div class="panel"><div class="sub">Apps with a newer version according to winget. To install them all, open a terminal and run <span class="mono">winget upgrade --all</span>.</div>
-    ${u.items.length ? `<table><tr><th>App</th><th>Installed</th><th>Available</th></tr>${u.items.map(i => `
-      <tr><td><b>${esc(i.name)}</b><div class="mono">${esc(i.id)}</div></td><td>${esc(i.current)}</td><td class="on-good">${esc(i.available)}</td></tr>`).join("")}</table>` : `<div class="empty">Everything winget knows about is up to date.</div>`}</div>`;
+  const r = scan?.result; if (!r) return needScan();
+  const u = r.updates, w = r.windowsUpdate;
+  return `<div class="panel"><div class="row"><h2>Windows</h2>${fixBtn("open", "windowsupdate", "Open Windows Update", "")}</div>
+      ${!w.checked ? `<div class="empty">${esc(w.note || "Could not ask Windows Update.")}</div>` : w.pending.length ? `<div class="sub">Nathan does not install these itself, because they can need a restart at a time you choose.</div>
+        <table>${w.pending.map(t => `<tr><td>${esc(t)}</td></tr>`).join("")}</table>` : `<div class="empty">Windows is up to date.</div>`}</div>
+    <div class="panel"><div class="row"><h2>Apps</h2>${u.checked && u.items.length ? fixBtn("update-all-apps", null, "Update all") : ""}</div>
+      ${!u.checked ? `<div class="empty">${esc(u.note || "Could not check for app updates.")}</div>` : u.items.length ? `<div class="sub">Apps with a newer version according to winget, the Windows package manager.</div>
+        <table><tr><th>App</th><th>Installed</th><th>Available</th><th></th></tr>${u.items.map(i => `
+        <tr><td><b>${esc(i.name)}</b><div class="mono">${esc(i.id)}</div></td><td>${esc(i.current)}</td><td class="on-good">${esc(i.available)}</td><td class="n">${fixBtn("update-app", i.id, "Update", "")}</td></tr>`).join("")}</table>` : `<div class="empty">Every app winget knows about is up to date.</div>`}</div>`;
+}
+function pageBackups() {
+  const b = scan?.result?.backups; if (!b) return needScan();
+  const tone = p => p == "None" ? "on-bad" : p == "Empty" ? "muted" : "on-good";
+  const word = p => p == "None" ? "No backup copy found" : p == "Empty" ? "Empty" : "Kept in " + p;
+  return `<div class="panel"><h2>Your folders</h2><div class="sub">Whether each folder is kept somewhere other than this PC's own drive. Nathan checks; it does not do the backing up.</div>
+      <table><tr><th>Folder</th><th>Protection</th></tr>${b.folders.map(f => `<tr><td><b>${esc(f.name)}</b><div class="mono">${esc(f.path)}</div></td><td class="${tone(f.protection)}">${esc(word(f.protection))}</td></tr>`).join("")}</table></div>
+    <div class="panel"><h2>Backup and sync software found</h2>${b.software.length ? b.software.map(n => `<div class="kv"><span>${esc(n)}</span><span class="muted">installed</span></div>`).join("") + `<div class="sub" style="margin-top:8px">Nathan can see these are installed but not what they cover or when they last ran.</div>` : `<div class="empty">None recognised.</div>`}</div>
+    <div class="panel"><div class="kv"><span>File History last ran</span><span>${b.fileHistoryLast ? ago(b.fileHistoryLast) : "Not set up"}</span></div>
+      <div class="kv"><span>Newest restore point</span><span>${b.lastRestorePoint ? ago(b.lastRestorePoint) : "None found"}</span></div>
+      <div class="acts" style="margin-top:10px">${fixBtn("restore-point", null, "Create a restore point", "")}${fixBtn("open", "backup", "Open Windows Backup settings", "")}</div></div>
+    <div class="panel"><h2>Related problems</h2>${problemRows(problems().active.filter(p => p.page == "backups"), false)}</div>`;
+}
+function pageNetwork() {
+  const n = scan?.result?.network; if (!n) return needScan();
+  const ms = v => v == null ? "No reply" : v + " ms";
+  return `<div class="panel tiles">
+      <div class="tile"><div class="label">Internet</div><div class="big ${n.online ? "on-good" : "on-bad"}">${n.online ? "Connected" : "Offline"}</div></div>
+      <div class="tile"><div class="label">Router reply</div><div class="big">${ms(n.gatewayMs)}</div></div>
+      <div class="tile"><div class="label">Internet reply</div><div class="big">${ms(n.internetMs)}</div></div>
+      <div class="tile"><div class="label">Name lookup</div><div class="big">${ms(n.dnsMs)}</div></div></div>
+    <div class="panel"><h2>Connections</h2><table><tr><th>Name</th><th>Type</th><th class="n">Link speed</th><th>Address</th><th>Router</th><th>DNS</th></tr>${n.adapters.map(a => `
+      <tr><td><b>${esc(a.name)}</b></td><td>${esc(a.type)}</td><td class="n">${a.speedMbps ? a.speedMbps.toLocaleString() + " Mbps" : "–"}</td><td>${esc(a.ip)}</td><td>${esc(a.gateway || "–")}</td><td>${esc(a.dns || "–")}</td></tr>`).join("")}</table>
+      <div class="acts" style="margin-top:10px">${fixBtn("flush-dns", null, "Clear the DNS cache", "")}</div></div>
+    <div class="panel"><h2>Related problems</h2>${problemRows(problems().active.filter(p => p.page == "network"), false)}</div>`;
+}
+function pageExposure() {
+  const e = scan?.result?.exposure; if (!e) return needScan();
+  const flag = (v, onWord, offWord, onBad) => v == null ? `<span class="muted">Unknown</span>` : v ? `<span class="${onBad ? "on-warn" : "on-good"}">${onWord}</span>` : `<span class="${onBad ? "on-good" : "on-warn"}">${offWord}</span>`;
+  return `<div class="panel"><div class="sub">What this PC offers to other devices on the network. Less is better.</div>
+      <div class="kv"><span>Remote Desktop</span>${flag(e.remoteDesktop, "On", "Off", true)}</div>
+      <div class="kv"><span>Old SMB1 file sharing</span>${flag(e.smb1, "On", "Off", true)}</div>
+      <div class="kv"><span>Guest account</span>${flag(e.guestEnabled, "On", "Off", true)}</div>
+      ${e.networkProfiles.map(p => `<div class="kv"><span>Network</span><span>${esc(p)}</span></div>`).join("")}</div>
+    <div class="panel"><h2>Shared folders</h2>${e.shares.length ? e.shares.map(n => `<div class="kv"><span>${esc(n)}</span><span class="muted">shared</span></div>`).join("") : `<div class="empty">No folders are shared.</div>`}</div>
+    <div class="panel"><h2>Programs accepting connections from the network</h2><div class="sub">Windows Firewall decides which of these other devices can actually reach.</div>
+      ${e.ports.length ? `<table><tr><th class="n" style="text-align:left">Port</th><th>Program</th><th>Listening on</th></tr>${e.ports.map(p => `<tr><td>${p.port}</td><td><b>${esc(p.process)}</b></td><td class="muted">${esc(p.address)}</td></tr>`).join("")}</table>` : `<div class="empty">None found.</div>`}</div>
+    <div class="panel"><h2>Related problems</h2>${problemRows(problems().active.filter(p => p.page == "exposure"), false)}</div>`;
+}
+function pageDrivers() {
+  const d = scan?.result?.drivers; if (!d) return needScan();
+  const date = iso => iso ? new Date(iso).toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : "–";
+  return `<div class="panel"><div class="row"><h2>Devices with a problem</h2>${fixBtn("open", "devicemanager", "Open Device Manager", "")}</div>
+      ${d.problemDevices.length ? d.problemDevices.map(n => `<div class="kv"><span>${esc(n)}</span><span class="on-warn">Needs attention</span></div>`).join("") : `<div class="empty">Every device has a working driver.</div>`}</div>
+    <div class="panel"><h2>Main drivers</h2><div class="sub">Drivers from hardware makers. Nathan reports their age but never installs drivers; get new ones from the maker's website.</div>
+      ${d.key.length ? `<table><tr><th>Device</th><th>Kind</th><th>From</th><th>Version</th><th>Dated</th></tr>${d.key.map(k => `<tr><td><b>${esc(k.device)}</b></td><td>${esc(k.class)}</td><td>${esc(k.maker)}</td><td class="muted">${esc(k.version)}</td><td>${date(k.date)}</td></tr>`).join("")}</table>` : `<div class="empty">Only Microsoft's built-in drivers are in use.</div>`}</div>`;
+}
+function pageCleanup() {
+  const r = scan?.result; if (!r) return needScan();
+  const junk = r.cleanup.reduce((a, c) => a + c.bytes, 0);
+  return `<div class="panel"><div class="row"><h2>Temporary files · ${bytes(junk)}</h2>${fixBtn("clean-temp", null, "Clear temporary files")}</div>
+      <div class="sub">Clearing removes files more than a day old and skips anything in use. Windows Update downloads are shown but left alone.</div>
+      <table>${r.cleanup.map(c => `<tr><td><b>${esc(c.name)}</b><div class="mono">${esc(c.path)}</div></td><td class="n">${bytes(c.bytes)}</td></tr>`).join("")}</table></div>
+    <div class="panel"><div class="row"><h2>Recycle Bin · ${bytes(r.recycleBinBytes)}</h2>${r.recycleBinBytes > 0 ? fixBtn("empty-recycle-bin", null, "Empty the Recycle Bin", "") : ""}</div>
+      <div class="sub">Things you have deleted but could still get back.</div></div>
+    <div class="panel"><div class="row"><span>For anything bigger, Windows' own storage tools show what is using each drive.</span>${fixBtn("open", "storage", "Open Storage settings", "")}</div></div>`;
+}
+function pageTools() {
+  const tools = [
+    ["restore-point", "Create a restore point", "A safety net: lets you undo driver, update and settings changes later. Worth doing before the repairs below."],
+    ["sfc", "Check and repair Windows system files", "Runs System File Checker. Use it when Windows itself misbehaves or crashes. 10 to 30 minutes."],
+    ["dism", "Repair the Windows component store", "Runs DISM RestoreHealth. Use it if System File Checker says it could not fix something. 10 to 30 minutes."],
+    ["defender-update", "Update virus definitions", "Fetches Microsoft Defender's latest definitions."],
+    ["defender-quick-scan", "Run a quick virus scan", "A few minutes; the PC stays usable."],
+    ["flush-dns", "Clear the DNS cache", "Can fix websites that will not load after a network change."],
+    ["clean-temp", "Clear temporary files", "Frees space by removing temporary files more than a day old."],
+  ];
+  const h = jobs?.history || [];
+  return `<div class="panel"><div class="sub">${canFix ? "Each one explains what it will do and asks before it starts. Progress appears at the top of the window." : "Repairs are only available in Nathan's own window, not in a browser tab."}</div>
+      ${tools.map(t => `<div class="tool"><div><b>${t[1]}</b><div class="sub">${t[2]}</div></div>${fixBtn(t[0], null, "Run", "")}</div>`).join("")}</div>
+    <div class="panel"><h2>What Nathan has done</h2>${h.length ? `<table><tr><th>When</th><th>Action</th><th>Result</th></tr>${h.slice(0, 40).map(e => `
+      <tr><td style="white-space:nowrap">${when(e.time)}</td><td><b>${esc(e.title)}</b></td><td class="${e.status == "failed" ? "on-bad" : "muted"}">${esc(e.summary)}</td></tr>`).join("")}</table>` : `<div class="empty">Nothing yet.</div>`}</div>`;
+}
+function pageReport() {
+  const r = scan?.result; if (!r) return needScan();
+  const weekAgo = Date.now() - 7 * 86400000, hist = scan.history || [];
+  const base = hist.find(h => new Date(h.time).getTime() >= weekAgo) || hist[0];
+  const span = base ? Math.max(0, (Date.now() - new Date(base.time).getTime()) / 86400000) : 0;
+  const now = Object.fromEntries(r.problems.map(p => [p.id, p.title]));
+  const added = base ? Object.keys(now).filter(id => !(id in base.problems)).map(id => now[id]) : [];
+  const gone = base ? Object.keys(base.problems).filter(id => !(id in now)).map(id => base.problems[id]) : [];
+  const ev = r.stability.events.filter(e => new Date(e.time).getTime() >= weekAgo);
+  const count = k => ev.filter(e => e.kind == k).length;
+  const done = (jobs?.history || []).filter(e => new Date(e.time).getTime() >= weekAgo);
+  const space = r.volumes.map(v => { const was = base?.freeBytes?.[v.letter]; return was == null ? null : [v.letter, v.freeBytes - was]; }).filter(x => x && Math.abs(x[1]) > 500 * 1048576);
+  const li = (a, empty) => a.length ? a.map(t => `<div class="kv"><span>${esc(t)}</span><span></span></div>`).join("") : `<div class="empty">${empty}</div>`;
+  return `<div class="panel"><div class="sub">${span < 0.5 ? "Nathan has only just started keeping history on this PC, so comparisons will fill in over the coming week." : `Compared with ${span < 6.5 ? span.toFixed(0) + " days ago, the earliest history Nathan has" : "a week ago"}.`}</div>
+      <div class="tiles" style="margin-top:12px">
+      <div class="tile"><div class="label">Problems now</div><div class="big">${r.problems.length}</div><span class="sub">${base ? "was " + Object.keys(base.problems).length : ""}</span></div>
+      <div class="tile"><div class="label">Blue screens this week</div><div class="big ${count("Blue screen") ? "on-bad" : ""}">${count("Blue screen")}</div></div>
+      <div class="tile"><div class="label">Crashes and freezes</div><div class="big">${count("Program crash") + count("Freeze")}</div></div>
+      <div class="tile"><div class="label">Fixes run</div><div class="big">${done.length}</div></div></div></div>
+    <div class="cols" style="grid-template-columns:1fr 1fr">
+      <div class="panel"><h2>New this week</h2>${li(added, "Nothing new.")}</div>
+      <div class="panel"><h2>Resolved this week</h2>${li(gone, "Nothing resolved yet.")}</div></div>
+    <div class="panel"><h2>Drive space</h2>${space.length ? space.map(x => `<div class="kv"><span>Drive ${esc(x[0])}</span><span class="${x[1] < 0 ? "on-warn" : "on-good"}">${x[1] < 0 ? "lost " : "gained "}${bytes(Math.abs(x[1]))}</span></div>`).join("") : `<div class="empty">No drive changed by more than 500 MB.</div>`}</div>
+    <div class="panel"><h2>What Nathan did</h2>${done.length ? done.map(e => `<div class="kv"><span>${esc(e.title)}</span><span class="${e.status == "failed" ? "on-bad" : "muted"}" style="font-weight:400">${esc(e.summary)}</span></div>`).join("") : `<div class="empty">No fixes were run.</div>`}</div>`;
 }
 function pageMyPc() {
   const p = scan?.result?.pc; if (!p) return needScan();
@@ -323,31 +504,52 @@ function pageMyPc() {
     <div class="panel"><h2>Every program, by use</h2><div id="programs">${programsTable(15)}</div></div>
     ${errs.length ? `<div class="panel"><h2>Readings Nathan could not take</h2><div class="sub">These are gaps in the report, not faults with the PC.</div>${errs.map(e => `<div class="mono" style="margin-top:6px">${esc(e)}</div>`).join("")}</div>` : ""}`;
 }
-const RENDER = { dashboard, problems: pageProblems, crashes: pageCrashes, drives: pageDrives, security: pageSecurity, startup: pageStartup, updates: pageUpdates, mypc: pageMyPc };
+const RENDER = { dashboard, problems: pageProblems, crashes: pageCrashes, drives: pageDrives, backups: pageBackups, network: pageNetwork, exposure: pageExposure,
+  security: pageSecurity, updates: pageUpdates, drivers: pageDrivers, cleanup: pageCleanup, startup: pageStartup, tools: pageTools, report: pageReport, mypc: pageMyPc };
 
 // ---------- drawing ----------
 function drawNav() {
   const { active } = problems(), r = scan?.result;
   const counts = { problems: active.length, crashes: r ? r.stability.blueScreens + r.stability.programCrashes + r.stability.freezes : 0,
-    updates: r?.updates.checked ? r.updates.items.length : 0 };
+    updates: r ? (r.updates.checked ? r.updates.items.length : 0) + (r.windowsUpdate.checked ? r.windowsUpdate.pending.length : 0) : 0 };
   $("nav").innerHTML = PAGES.map(([id, name]) => `<button data-go="${id}" class="${id == page ? "on" : ""}"><span class="t">${name}</span>${counts[id] ? `<span class="count">${counts[id]}</span>` : ""}</button>`).join("");
+  $("vk").textContent = viking ? "Viking mode: on" : "Viking mode: off"; $("vk").className = "vk" + (viking ? " on" : "");
   $("foot").textContent = scan?.scanning ? "Scanning…" : r ? "Last scan " + ago(r.time) : "";
 }
 function draw() {
   const title = PAGES.find(p => p[0] == page)[1], r = scan?.result;
   $("main").innerHTML = `<div class="head"><h1>${title}</h1><span class="sub">${scan?.scanning ? "Scanning…" : r ? "Last scan " + ago(r.time) : ""}</span>
-    <span style="flex:1"></span><button class="btn" id="scanBtn" ${scan?.scanning ? "disabled" : ""}>${scan?.scanning ? "Scanning…" : "Scan now"}</button></div>${RENDER[page]()}`;
-  drawNav();
+    <span style="flex:1"></span><button class="btn" id="scanBtn" ${scan?.scanning ? "disabled" : ""}>${scan?.scanning ? "Scanning…" : "Scan now"}</button></div><div id="jobs" class="jobs"></div>${RENDER[page]()}`;
+  drawNav(); drawJobs();
 }
 function drawLive() {
   if ($("live")) $("live").innerHTML = liveTiles();
   if ($("vitals")) $("vitals").innerHTML = vitals();
   if ($("programs")) $("programs").innerHTML = programsTable(page == "mypc" ? 15 : 6);
 }
+function drawJobs() {
+  const el = $("jobs"); if (!el) return;
+  const recent = (jobs?.jobs || []).filter(j => j.status == "running" || Date.now() - new Date(j.finished).getTime() < 10 * 60000);
+  el.innerHTML = recent.map(j => `<div class="job ${j.status}">
+      <div class="row"><span>${j.status == "running" ? `<span class="spin"></span>` : ""}<b>${esc(j.title)}</b> <span class="muted">· ${j.status == "running" ? "working…" : esc(j.summary)}</span></span>
+      ${j.output ? `<a data-job="${esc(j.id)}">${openJobs.has(j.id) ? "Hide details" : "Details"}</a>` : ""}</div>
+      ${openJobs.has(j.id) && j.output ? `<pre>${esc(j.output)}</pre>` : ""}</div>`).join("");
+}
+let lastJobsKey = "";
+async function pollJobs() {
+  try {
+    jobs = await (await fetch("/api/jobs")).json();
+    const key = JSON.stringify(jobs.jobs.map(j => [j.id, j.status, j.output.length]));
+    if (key != lastJobsKey) { lastJobsKey = key; drawJobs(); if (page == "tools" || page == "report") draw(); }
+  } catch { }
+}
 function go(p) { if (RENDER[p]) { page = p; location.hash = p; draw(); window.scrollTo(0, 0); } }
 
 document.addEventListener("click", async e => {
-  const t = e.target.closest("[data-go],[data-open],[data-dismiss],[data-toggle-dismissed],#scanBtn"); if (!t) return;
+  if (e.target.closest("#vk")) { viking = !viking; try { localStorage.setItem("viking", viking ? "1" : "0"); } catch { } draw(); return; }
+  const t = e.target.closest("[data-fix],[data-job],[data-go],[data-open],[data-dismiss],[data-toggle-dismissed],#scanBtn"); if (!t) return;
+  if (t.dataset.fix) { fix(t.dataset.fix, t.dataset.arg || null); setTimeout(pollJobs, 600); return; }
+  if (t.dataset.job) { const id = t.dataset.job; openJobs.has(id) ? openJobs.delete(id) : openJobs.add(id); drawJobs(); return; }
   if (t.id == "scanBtn") { await post("/api/scan", {}); await pollScan(); }
   else if (t.dataset.go) go(t.dataset.go);
   else if (t.dataset.open) { const id = t.dataset.open; openProblems.has(id) ? openProblems.delete(id) : openProblems.add(id); draw(); }
@@ -369,7 +571,8 @@ async function pollLive() {
 }
 if (RENDER[location.hash.slice(1)]) page = location.hash.slice(1);
 window.addEventListener("hashchange", () => { const p = location.hash.slice(1); if (RENDER[p] && p != page) go(p); });
-draw(); pollScan(); pollLive();
+draw(); pollScan(); pollLive(); pollJobs();
+setInterval(pollJobs, 2000);
 setInterval(pollLive, 1000);
 setInterval(pollScan, 4000);
 </script>

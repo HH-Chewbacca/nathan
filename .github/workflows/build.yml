@@ -52,11 +52,27 @@ jobs:
           $code = 0
           try { Invoke-WebRequest "$base/api/scan" -Method Post -UseBasicParsing | Out-Null; $code = 200 } catch { $code = [int]$_.Exception.Response.StatusCode }
           if ($code -ne 403) { throw "Unprotected POST returned $code, expected 403" }
+          $startupKey = ($scan.result.startup | Select-Object -First 1).key
           Stop-Process -Id $p.Id -Force
           Start-Sleep 2
 
-          # Now start it normally and check its own window opens.
+          # Try the fixes that are safe to run on a build machine.
           $log = "$env:LOCALAPPDATA\Nathan\nathan.log"
+          function Fix([string[]]$a, [int[]]$ok = @(0)) {
+            $f = Start-Process -FilePath out\Nathan.exe -ArgumentList (@('--fix') + $a) -PassThru -Wait
+            Write-Host "fix $($a -join ' ') -> exit $($f.ExitCode)"
+            if ($ok -notcontains $f.ExitCode) { Get-Content $log | Write-Host; throw "Fix $($a[0]) failed" }
+          }
+          Fix @('clean-temp')
+          Fix @('flush-dns')
+          if ($startupKey) { Fix @('startup-disable', "`"$startupKey`""); Fix @('startup-enable', "`"$startupKey`"") }
+          Fix @('update-app', 'Not.A.Real.App') @(2)     # must be refused: not something the scan found
+          Fix @('format-c') @(2)                          # must be refused: not a fix Nathan knows
+          Fix @('restore-point') @(0, 1)                  # not available on every Windows edition
+          Write-Host '--- nathan.log ---'
+          Get-Content $log | Write-Host
+
+          # Now start it normally and check its own window opens.
           $w = Start-Process -FilePath out\Nathan.exe -PassThru
           Start-Sleep 25
           $w.Refresh()
@@ -79,5 +95,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "v0.2.${{ github.run_number }}"
+          $tag = "v0.3.${{ github.run_number }}"
           gh release create $tag out/Nathan.exe --title "Nathan $tag" --notes "Download Nathan.exe below and run it. Built automatically from commit ${{ github.sha }}."

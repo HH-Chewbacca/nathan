@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -30,6 +31,27 @@ public static class Program
             return;
         }
 
+        // --fix <name> [value] runs one fix without a window and exits (used by the automated build test).
+        var fixAt = Array.IndexOf(args, "--fix");
+        if (fixAt >= 0 && fixAt + 1 < args.Length)
+        {
+            var action = args[fixAt + 1];
+            var arg = fixAt + 2 < args.Length ? args[fixAt + 2] : null;
+            var testLive = new LiveSampler();
+            var testScanner = new Scanner(testLive, DataDir);
+            testScanner.ScanNow();
+            var testFixes = new Fixes(testScanner, DataDir);
+            var described = testFixes.Describe(action, arg);
+            if (described == null)
+            {
+                Log($"fix refused: {action} {arg}");
+                Environment.Exit(2);
+            }
+            var job = testFixes.RunNow(action, arg, described.Value.title);
+            Log("fix output: " + job.Output.Replace("\n", " | "));
+            Environment.Exit(job.Status == "done" ? 0 : 1);
+        }
+
         var port = FindPort(47800);
         var url = $"http://127.0.0.1:{port}/";
 
@@ -42,6 +64,7 @@ public static class Program
         live.Start();
         var scanner = new Scanner(live, DataDir);
         scanner.Trigger();
+        var fixes = new Fixes(scanner, DataDir);
         // Re-scan every 6 hours while the app stays open.
         using var rescan = new System.Threading.Timer(_ => scanner.Trigger(), null, TimeSpan.FromHours(6), TimeSpan.FromHours(6));
 
@@ -67,9 +90,13 @@ public static class Program
         });
 
         var html = ReadResource("index.html");
+        var logo = ReadResource("logo.svg");
+        app.MapGet("/logo.svg", () => Results.Content(logo, "image/svg+xml"));
         app.MapGet("/", () => Results.Content(html, "text/html; charset=utf-8"));
         app.MapGet("/api/live", () => Results.Json(live.Snapshot));
         app.MapGet("/api/scan", () => Results.Json(scanner.State));
+        app.MapGet("/api/jobs", () => Results.Json(fixes.State));
+        // Fixes are deliberately not reachable here: they can only be asked for from Nathan's own window.
         app.MapPost("/api/scan", () => { scanner.Trigger(); return Results.Json(new { ok = true }); });
         app.MapPost("/api/dismiss", (DismissRequest r) => { scanner.Dismiss(r.Id, r.Restore); return Results.Json(new { ok = true }); });
 
@@ -84,7 +111,7 @@ public static class Program
         app.StartAsync().GetAwaiter().GetResult();
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
-        Application.Run(new MainWindow(url));
+        Application.Run(new MainWindow(url, fixes));
         try { app.StopAsync(TimeSpan.FromSeconds(2)).GetAwaiter().GetResult(); } catch { }
     }
 
@@ -125,11 +152,13 @@ public record DismissRequest(string Id, bool Restore);
 public sealed class MainWindow : Form
 {
     readonly string _url;
+    readonly Fixes _fixes;
     readonly WebView2 _view = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(0x14, 0x16, 0x1a) };
 
-    public MainWindow(string url)
+    public MainWindow(string url, Fixes fixes)
     {
         _url = url;
+        _fixes = fixes;
         Text = "Nathan";
         BackColor = Color.FromArgb(0x14, 0x16, 0x1a);
         StartPosition = FormStartPosition.CenterScreen;
@@ -139,6 +168,36 @@ public sealed class MainWindow : Form
         try { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!); } catch { }
         Controls.Add(_view);
         Load += async (_, _) => await StartView();
+    }
+
+    /// <summary>The dashboard asked for a fix. Check it, confirm it with the person, then run it.</summary>
+    void OnPageRequest(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return;
+            var action = root.TryGetProperty("action", out var a) && a.ValueKind == JsonValueKind.String ? a.GetString()! : "";
+            var arg = root.TryGetProperty("arg", out var g) && g.ValueKind == JsonValueKind.String ? g.GetString() : null;
+
+            if (action == "open") { _fixes.Open(arg); return; }
+
+            var described = _fixes.Describe(action, arg);
+            if (described == null) return;
+            var (title, confirm) = described.Value;
+            if (_fixes.IsRunning(action, arg))
+            {
+                MessageBox.Show(this, "That is already running. Its progress is shown at the top of the window.", "Nathan", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            var answer = MessageBox.Show(this, confirm, title, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+            if (answer == DialogResult.Yes) _fixes.Start(action, arg, title);
+        }
+        catch (Exception ex)
+        {
+            Program.Log("page request failed: " + ex.Message);
+        }
     }
 
     async Task StartView()
@@ -158,6 +217,7 @@ public sealed class MainWindow : Form
             {
                 if (!e.Uri.StartsWith(_url, StringComparison.OrdinalIgnoreCase)) e.Cancel = true;
             };
+            _view.CoreWebView2.WebMessageReceived += (_, e) => OnPageRequest(e.WebMessageAsJson);
             _view.CoreWebView2.Navigate(_url);
             Program.Log("window ready");
         }
